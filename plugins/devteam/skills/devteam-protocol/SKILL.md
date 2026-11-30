@@ -129,7 +129,7 @@ dumps los pone el usuario, nunca se obtienen conectando a produccion.
 ├── audits/<fecha>/            # historia: cada /audit, con su linea base, informes y report.md
 ├── redesign/<fecha>/          # historia: capturas, diagnosis.md, prototipos y plan.md de cada /redesign
 ├── uitest/<fecha>/            # historia: cobertura, fallos con reproduccion y report.md de cada /uitest
-├── spec/<fecha>/              # especificacion agnostica de tecnologia de cada /spec, con su plan de recreacion
+├── spec/<fecha>/              # especificacion agnostica de tecnologia de cada /spec o /explorar, con su plan de recreacion
 ├── plans/<fecha>/             # historia: plan.md de cada /planear (tareas propuestas, orden, coste, preguntas)
 ├── runs/<fecha>/              # historia: run.md (estado, permite reanudar) y report.md de cada /sprint
 └── tasks/

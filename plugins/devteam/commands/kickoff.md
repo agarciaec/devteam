@@ -11,7 +11,9 @@ decides con el usuario, y solo entonces se crea algo.
 Lo que se quiere construir: $ARGUMENTS
 
 **Este comando es para proyectos que no existen todavia.** Si el directorio ya tiene codigo,
-para y usa `/onboard`: ese reconoce lo que hay en lugar de proponer algo nuevo.
+para y usa `/onboard`: ese reconoce lo que hay en lugar de proponer algo nuevo. Una carpeta que solo
+tiene `.devteam/spec/`, dejada por `/explorar` o copiada de `/spec`, no cuenta como codigo: es el
+punto de partida.
 
 ---
 
@@ -20,11 +22,17 @@ para y usa `/onboard`: ese reconoce lo que hay en lugar de proponer algo nuevo.
 No propongas tecnologia todavia. Primero hay que saber que es esto.
 
 **Si esto recrea un sistema que ya existe**, la mayor parte esta escrita: busca una carpeta de
-especificacion (`spec/<fecha>/` de `/spec`) en el directorio o donde el usuario te la senale. Lee su
-`overview.md` y su `plan.md` completos, y de los demas documentos solo lo que condicione la eleccion
-de tecnologia: volumenes y datos regulados, sistemas externos, entornos, y si la interfaz es el
-corazon del sistema. `parity.md` y `rules.md` no se leen ahora, se leen al implementar cada etapa.
-Con eso, pregunta solo lo que la especificacion no cubra y salta al resto de la fase.
+especificacion (`spec/<fecha>/` de `/spec`, o de `/explorar` si salio de recorrer la aplicacion web)
+en el directorio o donde el usuario te la senale. Lee su `overview.md` y su `plan.md` completos, y de
+los demas documentos solo lo que condicione la eleccion de tecnologia: volumenes y datos regulados,
+sistemas externos, entornos, y si la interfaz es el corazon del sistema. `parity.md` y `rules.md` no
+se leen ahora, se leen al implementar cada etapa. Con eso, pregunta solo lo que la especificacion no
+cubra y salta al resto de la fase.
+
+Si la especificacion viene de `/explorar`, sus reglas son en buena parte **inferidas** de lo que se
+vio, no leidas del codigo. Repasa con el usuario las preguntas de `open-questions.md` que cambien la
+eleccion de tecnologia o el alcance de la primera version antes de proponer nada. A `ui-designer`
+pasale tambien `ui-reference.md`: es referencia para proponer, no un diseno que calcar.
 
 Pregunta al usuario **en una sola tanda** lo que no se deduzca de su descripcion:
 

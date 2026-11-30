@@ -23,7 +23,8 @@ El ciclo completo, de instalar a trabajar.
 | 2c. Revisar la interfaz | Cuando la interfaz se queda vieja o incomoda | `/redesign` |
 | 2d. Probar la interaccion | Antes de una version, tras un rediseno, o si algo no responde | `/uitest` |
 | 2e. Especificar para recrear | Cuando vas a rehacer la aplicacion con otra tecnologia | `/spec` |
-| 2f. Planificar solicitudes | Antes de pedir varias cosas, algo grande o algo vago | `/planear <lo que quieres>` |
+| 2f. Aprender de una web | Cuando partes de una aplicacion web que ya funciona y no tienes su codigo | `/explorar <url>` |
+| 2g. Planificar solicitudes | Antes de pedir varias cosas, algo grande o algo vago | `/planear <lo que quieres>` |
 | 3. Trabajar | Cada funcionalidad o arreglo | `/feature <que quieres>` |
 | 3b. Trabajar sin estar presente | Cuando hay muchas tareas pendientes y no puedes estar pendiente | `/sprint` |
 | 4. Publicar | Al terminar cada cambio | `/ship` |
@@ -196,7 +197,39 @@ No canoniza los defectos: lo que parece un fallo y no una regla te lo pregunta e
 a la version nueva. Para arrancarla, copia esa carpeta al proyecto nuevo y ejecuta `/kickoff`
 senalandola; ahi es donde se elige la tecnologia, contigo delante.
 
-**2f. Planificar lo que vas a pedir.** `/planear` es el modo plan del equipo. Se usa cuando pides
+**2f. Aprender de una aplicacion web.** Cuando no tienes el codigo, solo la aplicacion funcionando
+—el sistema antiguo de un cliente, un servicio que quieres reemplazar, una funcionalidad de otro
+producto que quieres igualar—, `/explorar` entra a su URL, la recorre como un usuario y escribe que
+hace y como se usa. Es el `/spec` de lo que solo se puede ver, y un punto de arranque como `/kickoff`.
+
+```
+/explorar https://app.ejemplo.com
+```
+```
+/explorar https://staging.miapp.com solo facturacion, es un entorno de pruebas mio
+```
+
+- **Solo mira, por defecto.** Abre menus, pestanas, ventanas y filtros, navega y anota cada
+  formulario, pero nunca pulsa guardar, enviar, borrar ni pagar. Solo si dices que la URL es un
+  entorno de pruebas tuyo envia formularios, con datos inventados, para ver validaciones y resultados,
+  y anota cada envio en `acciones.md`.
+- **Las credenciales las pones tu.** Si hace falta iniciar sesion, abre un navegador visible y tu
+  entras; la sesion se guarda fuera del proyecto y se borra al terminar. Una sesion por rol.
+- **Con respeto al sitio.** Solo sitios tuyos, de tu cliente o publicos; ritmo de persona, con un
+  limite de paginas; si el sitio prohibe el acceso automatizado o aparece un CAPTCHA, para. Describe la
+  funcionalidad, no copia textos, imagenes ni marca, y ningun dato de personas entra en los documentos.
+- **Primero un script, despues el navegador.** Un script de Playwright hace el inventario (rutas,
+  menus, formularios con sus campos, tablas por sus columnas) y solo vuelve un resumen; despues se
+  recorre lo que solo aparece al interactuar, por orden de importancia.
+
+Deja en `.devteam/spec/<fecha>/` los mismos documentos que `/spec` —pantallas, recorridos, reglas,
+modelo de dominio, paridad, preguntas abiertas y plan—, mas `ui-reference.md` con como esta organizada
+la interfaz. Cada afirmacion dice si se **observo** o se **infirio**: sin codigo, casi todas las reglas
+del servidor son inferidas, y las preguntas abiertas lo reflejan. En una carpeta vacia, el siguiente
+paso es `/kickoff`, que lee esa carpeta y propone el stack sin preguntarlo todo otra vez; en un
+proyecto que ya existe, `/planear`.
+
+**2g. Planificar lo que vas a pedir.** `/planear` es el modo plan del equipo. Se usa cuando pides
 varias cosas a la vez, algo grande, algo vago, o cuando no sabes si ya esta hecho. Se parece al modo
 plan de Claude: no se toca el codigo hasta que apruebas. La diferencia es que **parte de lo que el
 equipo ya sabe**, en vez de explorar el proyecto de cero.
@@ -408,6 +441,7 @@ economico es el siguiente paso.
   | `/planear` | Lee lo ya escrito antes que el codigo; sin agentes en economico, uno como mucho en equilibrado; solo escribe en `.devteam/` |
   | `/sprint` | La sesion no lee codigo y no arrastra historial entre tareas; dimensiona la tanda segun el modo de consumo y respeta el presupuesto de verificacion |
   | `/spec` | Niveles rapida (sin especialistas), estandar y completa; en economico, solo los cuatro documentos que nadie puede deducir despues |
+  | `/explorar` | El inventario lo hace un script y solo vuelve su resumen; limite de paginas por nivel; navegador interactivo y capturas solo para lo que el script no alcanza |
   | `/standup` | Se apoya en el indice y en `log.md`, sin abrir informes enteros |
 
   Ningun comando usa Opus por defecto: solo en modo maximo, o en seguridad sobre datos sensibles.
@@ -448,6 +482,7 @@ claude plugin marketplace add /opt/devteam
 | `/planear <solicitudes>` | **Modo plan del equipo.** Desglosa lo que pides en tareas usando la ficha, las decisiones y el indice; detecta lo ya hecho, lo duplicado y lo que choca con decisiones vigentes; te pregunta lo que no sabe y, con tu aprobacion, deja los specs pendientes. No toca codigo. |
 | `/sprint` | **Muchas tareas pendientes, sin estar presente.** Sin argumentos: el equipo organiza y recomienda el plan (que entra, orden, tanda, que dejar fuera) y tu lo apruebas de una vez; despues un `implementer` por tarea, en serie y en su rama, sin interrumpirte. Lo que no avanza se salta y se reporta al final. No publica nada. |
 | `/spec [area]` | **Para recrear la aplicacion con otra tecnologia.** Extrae que hace, quien lo usa y con que reglas, sin nombrar ni un framework, mas la lista de paridad y el plan por etapas. No modifica codigo. |
+| `/explorar <url> [alcance]` | **Para partir de una aplicacion web sin su codigo.** La recorre como un usuario, solo mirando salvo que sea tu entorno de pruebas, y documenta pantallas, recorridos, reglas observadas e inferidas, modelo de dominio, paridad y plan, en el formato de `/spec`. Punto de arranque para `/kickoff`. |
 | `/feature <descripcion>` | Ciclo completo: exploracion, diseno, implementacion y verificacion en paralelo. Desglosa en tareas si le pides cosas inconexas. |
 | `/ship` | Sincroniza, hace commit, sube la rama y abre el pull request, con tu confirmacion en cada paso que publica. |
 | `/release [version]` | Calcula el numero de version, actualiza el CHANGELOG, y crea tag y release. |
@@ -574,7 +609,7 @@ El detalle esta en la skill `devteam-protocol`.
 ├── audits/<fecha>/         # historia: linea base, informes por capa y report.md de cada /audit
 ├── redesign/<fecha>/       # historia: capturas, diagnostico, prototipos y plan de cada /redesign
 ├── uitest/<fecha>/         # historia: cobertura, fallos con reproduccion y report.md de cada /uitest
-├── spec/<fecha>/           # especificacion para recrear: overview, reglas, dominio, paridad y plan
+├── spec/<fecha>/           # especificacion para recrear (de /spec o /explorar): overview, reglas, dominio, paridad y plan
 ├── plans/<fecha>/          # historia: plan de cada /planear, con las tareas propuestas, el orden y el coste
 ├── runs/<fecha>/           # historia: estado (permite reanudar) e informe de cada /sprint
 └── tasks/
