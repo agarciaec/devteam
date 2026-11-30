@@ -93,7 +93,11 @@ auditoria global: revisan el estado del proyecto, no un diff.
 - `backend`: manejo de errores, transacciones, validacion, consultas en bucle, configuracion
 - `frontend`: fugas, estados de carga y error, accesibilidad, tipado de respuestas
 - `ui-designer`: consistencia visual entre pantallas, componentes que hacen lo mismo con aspecto
-  distinto, contraste, flujos con pasos de mas, estados vacios y de error sin disenar
+  distinto, contraste, flujos con pasos de mas, estados vacios y de error sin disenar. Si el inicio
+  de sesion trae la linea "Diseno: impeccable disponible", pasasela: usara sus guias de `audit` y
+  `critique`. Antes, ejecuta tu el detector sobre la carpeta de la interfaz
+  (`<comando> detect --json <carpeta> > .devteam/audits/<fecha>/impeccable.json`) y dale la ruta: el
+  detector no gasta modelo y el agente parte de hallazgos ya medidos
 - `db-specialist`: modelos frente a migraciones, integridad, indices para las consultas reales
 - `qa-tester`: que partes no tienen pruebas, pruebas que no prueban nada, caminos de error sin cubrir
 - `qa-tester`, en una segunda invocacion dentro del mismo mensaje, para el **recorrido funcional**

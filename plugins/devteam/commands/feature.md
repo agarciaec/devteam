@@ -26,6 +26,11 @@ Abajo, `devteam` significa `node <esa ruta>`.
 Si el inicio de sesion avisa de que el proyecto tiene el **formato anterior**, propon `/devteam:migrar`
 antes de crear la tarea.
 
+**Diseno con impeccable.** Si el inicio de sesion trae la linea "Diseno: impeccable disponible" (o
+`devteam diseno` lo confirma), pasa esa linea tal cual a `ui-designer`, `frontend` e `implementer`
+cuando la tarea toque pantallas: con ella leen sus guias y ejecutan su detector. Si no esta, se
+trabaja igual, sin el.
+
 ## Nivel de esfuerzo: decidelo antes de convocar a nadie
 
 El equipo completo es caro: cada agente arranca en frio y vuelve a leer el proyecto. Usarlo para un
@@ -317,6 +322,13 @@ Cuando el presupuesto autorice mas de un agente, lanzalos en **un solo mensaje**
   en el navegador** con la aplicacion en marcha: pulsar, rellenar, ordenar, cerrar. Que compile y
   pasen las pruebas no significa que el boton funcione
 - `security-auditor` si la tarea toca autenticacion, datos personales o dinero; y siempre que `context.md` marque el proyecto como portador de datos sensibles o regulados
+
+**Con impeccable y pantallas tocadas**, pasa ademas su detector, que no gasta agentes ni tokens de
+modelo: `devteam run <slug> diseno -- <comando> detect --json <archivos de interfaz cambiados>`, y si
+la aplicacion esta en marcha, tambien sobre su URL local (las reglas de contraste y de texto diminuto
+solo se ven en la pagina pintada). Nunca sobre produccion. El codigo 2 son hallazgos: corrigelos, o
+anota en `log.md` cuales se quedan y por que. Si su hook ya los fue senalando durante la edicion, no
+hace falta repetir lo que ya se corrigio.
 
 Consolida los informes que haya. Si se contradicen, decide tu y explica por que.
 

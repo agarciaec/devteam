@@ -59,6 +59,11 @@ de la pagina; reservalo para explorar lo que el script no sabe como probar y par
 concreto. Si ya existen pruebas de extremo a extremo de una pantalla, ejecutalas en lugar de
 recorrerla de nuevo.
 
+Si el inicio de sesion trae la linea "Diseno: impeccable disponible", pasa tambien su detector sobre
+la URL local de cada pantalla del alcance (`<comando> detect --json <url>`): contraste, texto
+diminuto, desbordes e imagenes rotas salen sin gastar modelo. Sus hallazgos entran en el informe como
+defectos visuales, separados de los funcionales.
+
 **Sobre el paralelismo.** Un servidor MCP de navegador maneja un unico navegador: varios agentes
 usandolo a la vez se pisan las pestanas y los resultados no valen. Con el navegador compartido,
 recorre **un grupo de pantallas cada vez**, retomando al mismo `qa-tester` con SendMessage para el

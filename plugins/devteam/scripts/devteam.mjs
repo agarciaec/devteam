@@ -855,9 +855,55 @@ export async function ejecutar(root, slug, etiqueta, comando, io) {
   return codigo;
 }
 
+// ---------------------------------------------------------------- impeccable (diseno)
+// Integracion opcional con https://github.com/pbakaus/impeccable: si esta instalado (plugin, skill
+// global o skill del proyecto), devteam pasa su ruta a ui-designer, frontend e implementer, que leen
+// sus guias y ejecutan su detector. Nunca se instala desde aqui.
+
+function compararVersion(a, b) {
+  return String(a).localeCompare(String(b), undefined, { numeric: true });
+}
+
+export function buscarImpeccable(root, op = {}) {
+  const home = op.home || os.homedir();
+  const configDir = op.configDir || process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
+  const esSkill = (d) => d && fs.existsSync(path.join(d, 'SKILL.md')) && fs.existsSync(path.join(d, 'scripts'));
+  const candidatos = [];
+  if (root) candidatos.push({ origen: 'proyecto', dir: path.join(root, '.claude', 'skills', 'impeccable') });
+  // Plugin: primero el registro de instalados (la version activa), despues la cache.
+  try {
+    const reg = JSON.parse(fs.readFileSync(path.join(configDir, 'plugins', 'installed_plugins.json'), 'utf8'));
+    for (const [clave, lista] of Object.entries(reg.plugins || {})) {
+      if (!clave.startsWith('impeccable@')) continue;
+      for (const i of [].concat(lista).sort((x, y) => compararVersion(y.version, x.version))) {
+        if (i?.installPath) candidatos.push({ origen: 'plugin', version: i.version, dir: path.join(i.installPath, 'skills', 'impeccable') });
+      }
+    }
+  } catch { /* sin registro */ }
+  try {
+    const cache = path.join(configDir, 'plugins', 'cache');
+    for (const mk of fs.readdirSync(cache)) {
+      const base = path.join(cache, mk, 'impeccable');
+      if (!fs.existsSync(base)) continue;
+      for (const v of fs.readdirSync(base).sort(compararVersion).reverse()) candidatos.push({ origen: 'plugin', version: v, dir: path.join(base, v, 'skills', 'impeccable') });
+    }
+  } catch { /* sin cache */ }
+  candidatos.push({ origen: 'usuario', dir: path.join(configDir, 'skills', 'impeccable') });
+  const r = { disponible: false, product: !!root && fs.existsSync(path.join(root, 'PRODUCT.md')), design: !!root && fs.existsSync(path.join(root, 'DESIGN.md')) };
+  const hallado = candidatos.find((c) => esSkill(c.dir));
+  if (!hallado) return r;
+  const lanzador = path.join(hallado.dir, 'scripts', 'impeccable');
+  return { ...r, disponible: true, origen: hallado.origen, version: hallado.version || '', skill: hallado.dir, lanzador, comando: `sh "${lanzador.split(path.sep).join('/')}"` };
+}
+
+export function textoImpeccable(i) {
+  if (!i.disponible) return '';
+  return `Diseno: impeccable disponible (${i.origen}${i.version ? ` ${i.version}` : ''}). Guias: ${i.skill.split(path.sep).join('/')} (SKILL.md y reference/). Detector: ${i.comando} detect --json <archivos o URL local>. PRODUCT.md: ${i.product ? 'si' : 'no'}, DESIGN.md: ${i.design ? 'si' : 'no'}. Pasa esta linea a ui-designer, frontend e implementer cuando la tarea toque pantallas.`;
+}
+
 // ---------------------------------------------------------------- hooks
 
-export function textoInicio(root, rutaScript, ahora = new Date()) {
+export function textoInicio(root, rutaScript, ahora = new Date(), op = {}) {
   const e = estadoProyecto(root, ahora);
   const f = leerFicha(root);
   const L = [];
@@ -880,6 +926,8 @@ export function textoInicio(root, rutaScript, ahora = new Date()) {
   for (const t of e.enCurso) L.push(`- en curso ${t.slug}${t.activa?.desde ? ` desde ${t.activa.desde.slice(0, 16)}` : ''}`);
   for (const a of e.abiertas.slice(0, 3)) L.push(`- ${a.estado} ${a.slug}: ${a.falta.slice(0, 120)}`);
   for (const s of e.sprints.filter((x) => x.reanudable)) L.push(`Sprint sin terminar: runs/${s.run} (hace ${s.dias} dias). Si el usuario quiere continuarlo: /devteam:sprint (ofrece reanudar).`);
+  const dis = textoImpeccable(buscarImpeccable(root, op));
+  if (dis) L.splice(3, 0, dis);
   for (const a of revisarProyecto(root).avisos.filter((x) => !x.startsWith('formato anterior')).slice(0, 3)) L.push(`Aviso: ${a}`);
   return L.slice(0, 40).join('\n');
 }
@@ -1148,6 +1196,7 @@ const AYUDA = `devteam <subcomando>
   begin <slug> | end <slug>        marca o cierra la tarea en curso de esta sesion
   lint [--json]                    limites de la ficha y coherencia de .devteam/
   migrate [--apply] [--json]       convierte el formato anterior (sin --apply solo simula)
+  diseno [--json]                  si impeccable esta instalado: sus guias, su detector, PRODUCT.md y DESIGN.md
   hook session-start               uso interno de los hooks
 Opcion comun: --root <dir> (por defecto, el directorio con .devteam/ mas cercano).`;
 
@@ -1156,6 +1205,18 @@ export async function main(argv, io = { out: (s) => process.stdout.write(s), err
   const [cmd, ...args] = pos;
   if (!cmd || cmd === 'help' || op.help) { io.out(AYUDA + '\n'); return cmd ? 0 : 1; }
   if (cmd === 'hook') return hook(args[0], io);
+  if (cmd === 'diseno') {
+    // No exige .devteam/: sirve tambien antes de /onboard o /kickoff.
+    const dir = op.root ? path.resolve(op.root) : (buscarRaiz(env.DEVTEAM_ROOT || process.cwd()) || process.cwd());
+    const i = buscarImpeccable(dir, { configDir: env.CLAUDE_CONFIG_DIR || undefined });
+    if (op.json) { io.out(JSON.stringify(i, null, 2) + '\n'); return 0; }
+    if (!i.disponible) {
+      io.out('impeccable: no instalado. Para usarlo: /plugin marketplace add pbakaus/impeccable y despues /plugin install impeccable@impeccable (o npx impeccable install en el proyecto).\n');
+      return 0;
+    }
+    io.out(`impeccable: disponible (${i.origen}${i.version ? ` ${i.version}` : ''})\nguias: ${i.skill}\ndetector: ${i.comando} detect --json <archivos o URL local>\nPRODUCT.md: ${i.product ? 'si' : 'no'}  DESIGN.md: ${i.design ? 'si' : 'no'}\n`);
+    return 0;
+  }
   const root = op.root ? path.resolve(op.root) : buscarRaiz(env.DEVTEAM_ROOT || process.cwd());
   if (!root) { io.err('no hay .devteam/ en este directorio ni en los superiores: ejecuta /devteam:onboard\n'); return 2; }
   const json = (o) => io.out(JSON.stringify(o, null, 2) + '\n');

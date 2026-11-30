@@ -22,6 +22,9 @@ termina con una aplicacion mas incoherente que la de partida.
 1. Lee `.devteam/context.md`, en particular el apartado de sistema de diseno, y `decisions.md`. Si no
    hay ficha, propon `/onboard` primero.
 2. Crea `.devteam/redesign/<fecha>/` para este trabajo.
+   Comprueba si esta impeccable: la linea "Diseno: impeccable disponible" del inicio de sesion, o
+   `devteam diseno`. Si esta, pasa esa linea a `ui-designer` en todas las fases. Si no esta, ofrece
+   instalarlo una vez (ver el README del plugin) y sigue sin el si el usuario no quiere.
 3. Pregunta al usuario lo que el codigo no dice, **en una sola tanda**: quien usa la aplicacion y en
    que dispositivo, que tareas hacen mas a menudo, de que se quejan, y si hay identidad de marca que
    haya que conservar. Un rediseno sin saber para quien es se convierte en una cuestion de gusto.
@@ -45,6 +48,11 @@ rutas y guarda las imagenes en disco cuesta casi nada; hacer cada captura con el
 interactivo mete cada imagen en el contexto. Despues, abre solo las capturas que necesites para
 fundamentar un hallazgo concreto, no todas.
 
+**Con impeccable, mide antes de opinar.** Ejecuta su detector sobre la carpeta de la interfaz y, con
+la aplicacion en marcha en local, sobre las URL de las pantallas capturadas, y guarda la salida en
+`impeccable-codigo.json` e `impeccable-pantallas.json` dentro de la carpeta del rediseno. A tu
+contexto solo el recuento por regla. Nunca sobre produccion.
+
 ## Fase 2: Diagnostico
 
 `ui-designer` escribe `diagnosis.md`, con evidencia en cada punto (pantalla, captura o
@@ -58,6 +66,11 @@ fundamentar un hallazgo concreto, no todas.
 - **Adaptacion**: como se comporta en movil y en pantallas grandes.
 - **Actualidad**: patrones visuales anticuados y lo que la plataforma ofrece hoy y aqui encajaria.
 - **Lo que funciona bien**: tambien se anota, porque un rediseno no deberia romperlo.
+
+Con impeccable, `ui-designer` hace el diagnostico con sus guias de `critique` (puntuacion por
+heuristicas) y `audit` (accesibilidad, rendimiento, temas y adaptacion, de P0 bloqueante a P3
+pulido), y parte de los JSON del detector en lugar de buscar a ojo lo que ya esta medido. Cada
+hallazgo conserva su gravedad P0 a P3, que despues ordena las etapas.
 
 ## Fase 3: Decidir el nivel de intervencion
 
@@ -89,6 +102,10 @@ adelante.
 ## Fase 4: Plan por etapas
 
 Con la direccion aprobada, `ui-designer` escribe `plan.md` y el sistema de diseno actualizado.
+Con impeccable, el sistema de diseno vive en `DESIGN.md`, en la raiz del proyecto, que es lo que leen
+sus guias y su detector: `ui-designer` entrega el contenido (segun su guia `document`) y tu lo
+escribes. En los niveles 2 y 3 sustituye al anterior; en el 1 solo se corrige. El apartado de sistema
+de diseno de la ficha queda como resumen con el puntero a `DESIGN.md`, sin duplicarlo.
 
 El orden importa:
 

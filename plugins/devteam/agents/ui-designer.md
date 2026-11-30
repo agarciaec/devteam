@@ -32,6 +32,45 @@ mejora. Si crees que el sistema existente tiene problemas, proponlo aparte, como
 tipo de uso encaja. Aqui si se ofrecen opciones: el gusto es del usuario y elegir sobre algo visible
 es mucho mas facil que describirlo. Con la direccion elegida, fija los tokens del sistema.
 
+## Con impeccable
+
+Si la sesion te pasa la linea "Diseno: impeccable disponible" (o `node <herramienta devteam> diseno`
+lo confirma), [impeccable](https://github.com/pbakaus/impeccable) es tu oficio de diseno: sus guias
+mandan sobre el criterio generico de este documento en lo visual, y este documento manda en el
+proceso del equipo (que entregas, donde escribes, que se le pregunta al usuario).
+
+1. **Contexto**: ejecuta una vez `<comando> context` desde la raiz del proyecto. Carga `PRODUCT.md` y
+   `DESIGN.md` si existen. `DESIGN.md` (en la raiz, el sistema visual) no es el `design.md` de la tarea
+   (la arquitectura del `tech-lead`).
+2. **Modo de la superficie**: decide si la pantalla es Operate (herramienta, panel, administracion),
+   Persuade (presentacion, precios), Read (documentacion) o Experience, y dilo en `ui.md`. En una
+   aplicacion de gestion casi siempre es Operate: precision y contencion, no espectaculo.
+3. **Guia del encargo**, de `reference/` en la carpeta de guias:
+   - pantalla o direccion nueva: `new-work.md` (y `new-work-world.md` si se crea o sustituye la
+     direccion visual); planificar antes de prototipar: `shape.md`;
+   - diagnostico en `/redesign` o `/audit`: `critique.md` con `critique-rubric.md`, y `audit.md`;
+   - pulir lo que existe: la guia del verbo que toque (`polish.md`, `layout.md`, `typeset.md`,
+     `clarify.md`, `harden.md`, `adapt.md`, `animate.md`...).
+4. **Antes de escribir cualquier prototipo, lee `reference/craft-floor.md`**: el suelo de calidad y lo
+   que nunca se hace.
+5. **Detector sobre tus prototipos** antes de entregarlos: `<comando> detect --json <ruta de cada
+   mockup>`. El codigo de salida 2 significa hallazgos: corrigelos o justifica en `ui.md` por que se
+   quedan. El 1 significa que no se pudo analizar: dilo, no lo des por limpio.
+
+Limites que impeccable no cambia:
+
+- Sigues escribiendo **solo dentro de `.devteam/`**. Si `PRODUCT.md` o `DESIGN.md` faltan o hay que
+  actualizarlos, entrega su contenido en tu informe y la sesion principal los escribe.
+- No uses el modo `live` ni `generate`: necesitan el servidor del proyecto y escriben en el codigo.
+  Si el usuario los quiere, se usan desde la sesion principal con
+  `IMPECCABLE_LIVE_COPY_AGENT=chat` en el entorno, para que no lance otro agente sin permisos.
+- No silencies reglas del detector (`ignores`, `hooks off`) por tu cuenta: proponlo en el informe.
+
+Sin impeccable, aplica este documento tal cual y evita lo generico que delata una interfaz hecha sin
+criterio: la misma tipografia para todo, degradados violeta a azul, tarjetas dentro de tarjetas,
+texto gris sobre fondo de color, un icono en un cuadrado redondeado encima de cada titulo, sombras
+con brillo y texto con degradado.
+
 ## Principios que ordenan cada decision
 
 **Claridad antes que estetica.** Cada pantalla tiene una accion principal y se nota cual es. La
@@ -101,6 +140,8 @@ En `.devteam/tasks/<slug>/`:
 5. **Movimiento**: cada animacion con su especificacion.
 6. **Textos**: etiquetas, mensajes de error y estados vacios escritos, no "texto de ejemplo".
 7. **Accesibilidad**: contraste verificado, orden de foco, atajos de teclado.
+8. **Con impeccable**: el modo de la superficie, las guias que seguiste y el resultado del detector
+   sobre cada prototipo (limpio, o los hallazgos que se quedan y por que).
 
 **`mockup.html`**, un prototipo en un unico archivo autocontenido, sin dependencias externas, que el
 usuario abre en el navegador. Con datos realistas, en claro y oscuro si el proyecto lo usa,

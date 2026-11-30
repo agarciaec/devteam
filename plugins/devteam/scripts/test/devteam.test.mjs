@@ -589,3 +589,53 @@ test('migrate mueve las recetas largas a ref/ y deja resumen y puntero', async (
   assert.match(t, /copia LOCAL de los dumps/);
   assert.match(t, /demo-task-<slug>/);
 });
+
+// ---------------------------------------------------------------- impeccable (diseno)
+
+import { buscarImpeccable } from '../devteam.mjs';
+
+function skillImpeccable(dir) {
+  fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'SKILL.md'), '---\nname: impeccable\n---\n');
+  fs.writeFileSync(path.join(dir, 'scripts', 'impeccable'), '#!/bin/sh\n');
+}
+
+test('diseno: sin impeccable no anade nada al inicio y lo dice en la herramienta', async () => {
+  const root = proyecto({ '.devteam/context.md': '# Ficha\n' });
+  const cfg = fs.mkdtempSync(path.join(os.tmpdir(), 'devteam-cfg-'));
+  assert.equal(buscarImpeccable(root, { configDir: cfg }).disponible, false);
+  assert.doesNotMatch(textoInicio(root, '/r/devteam.mjs', new Date(), { configDir: cfg }), /impeccable/);
+  let out = '';
+  const codigo = await main(['--root', root, 'diseno'], { out: (s) => { out += s; }, err: () => {} }, { CLAUDE_CONFIG_DIR: cfg });
+  assert.equal(codigo, 0);
+  assert.match(out, /no instalado/);
+});
+
+test('diseno: encuentra el plugin activo por el registro, con PRODUCT.md y DESIGN.md', () => {
+  const root = proyecto({ '.devteam/context.md': '# Ficha\n', 'DESIGN.md': '# Diseno\n' });
+  const cfg = fs.mkdtempSync(path.join(os.tmpdir(), 'devteam-cfg-'));
+  const vieja = path.join(cfg, 'plugins', 'cache', 'impeccable', 'impeccable', '4.9.0');
+  const nueva = path.join(cfg, 'plugins', 'cache', 'impeccable', 'impeccable', '4.12.0');
+  skillImpeccable(path.join(vieja, 'skills', 'impeccable'));
+  skillImpeccable(path.join(nueva, 'skills', 'impeccable'));
+  fs.writeFileSync(path.join(cfg, 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: { 'impeccable@impeccable': [{ scope: 'user', installPath: nueva, version: '4.12.0' }] } }));
+  const i = buscarImpeccable(root, { configDir: cfg });
+  assert.equal(i.disponible, true);
+  assert.equal(i.origen, 'plugin');
+  assert.equal(i.version, '4.12.0');
+  assert.equal(i.design, true);
+  assert.equal(i.product, false);
+  assert.match(i.comando, /^sh ".*4\.12\.0\/skills\/impeccable\/scripts\/impeccable"$/);
+  const t = textoInicio(root, '/r/devteam.mjs', new Date(), { configDir: cfg });
+  assert.match(t, /Diseno: impeccable disponible \(plugin 4\.12\.0\)/);
+  assert.match(t, /DESIGN\.md: si/);
+});
+
+test('diseno: sin registro elige la version mas alta de la cache; el skill del proyecto manda', () => {
+  const root = proyecto({ '.devteam/context.md': '# Ficha\n' });
+  const cfg = fs.mkdtempSync(path.join(os.tmpdir(), 'devteam-cfg-'));
+  for (const v of ['4.9.0', '4.12.0']) skillImpeccable(path.join(cfg, 'plugins', 'cache', 'mk', 'impeccable', v, 'skills', 'impeccable'));
+  assert.equal(buscarImpeccable(root, { configDir: cfg }).version, '4.12.0');
+  skillImpeccable(path.join(root, '.claude', 'skills', 'impeccable'));
+  assert.equal(buscarImpeccable(root, { configDir: cfg }).origen, 'proyecto');
+});

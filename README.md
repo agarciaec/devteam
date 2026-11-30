@@ -495,7 +495,7 @@ claude plugin marketplace add /opt/devteam
 |---|---|---|
 | `tech-lead` | sonnet (opus en maximo o completo) | Arquitectura, eleccion de stack y contrato de API |
 | `backend` | sonnet | Lado servidor en cualquier lenguaje y framework |
-| `ui-designer` | sonnet (opus en maximo) | Experiencia y diseno visual: flujos, sistema de diseno, animacion, prototipo navegable |
+| `ui-designer` | sonnet (opus en maximo) | Experiencia y diseno visual: flujos, sistema de diseno, animacion, prototipo navegable; usa impeccable si esta instalado |
 | `frontend` | sonnet | Interfaz en cualquier framework, o sin ninguno |
 | `db-specialist` | sonnet | Modelado, migraciones, consultas e indices |
 | `qa-tester` | sonnet | Pruebas automaticas, y recorrido de la aplicacion en marcha en un navegador como un usuario |
@@ -688,6 +688,56 @@ poda—. Desde la 0.14, lo comprobable lo comprueba codigo:
 El repositorio del plugin tiene su propio `pre-commit` (`.githooks/`): no deja confirmar cambios de
 un plugin sin subir su version, ni un README que no cuadre con los comandos, ni la herramienta con
 sus pruebas en rojo. Se activa una vez por clon con `git config core.hooksPath .githooks`.
+
+## Diseno con impeccable
+
+[impeccable](https://github.com/pbakaus/impeccable) (Paul Bakaus, Apache 2.0) da a un agente
+vocabulario y guias de diseno (`critique`, `audit`, `polish`, `bolder`, `quieter`, `layout`,
+`typeset`...) y un **detector determinista** de unas sesenta reglas que encuentra lo generico de las
+interfaces hechas por IA y los fallos mecanicos: contraste, texto diminuto, desbordes, imagenes rotas,
+deriva del sistema de diseno. El detector no usa modelo ni clave de API.
+
+devteam no lo incluye ni lo instala: **lo detecta y lo usa si esta**. Para instalarlo una vez, para
+todos los proyectos:
+
+```
+/plugin marketplace add pbakaus/impeccable
+/plugin install impeccable@impeccable
+```
+
+O por proyecto, con `npx impeccable install` desde su raiz. Para comprobar que devteam lo ve:
+`node <ruta>/devteam.mjs diseno`.
+
+Con impeccable instalado:
+
+- **El inicio de sesion** anade una linea con la ruta de sus guias, su detector y si existen
+  `PRODUCT.md` y `DESIGN.md`. La sesion se la pasa a `ui-designer`, `frontend` e `implementer` en las
+  tareas con pantallas.
+- **`ui-designer`** clasifica cada pantalla (en una aplicacion de gestion, casi siempre "Operate":
+  precision y contencion), sigue la guia que corresponde al encargo, lee su suelo de calidad antes de
+  prototipar y pasa el detector a cada `mockup.html` antes de entregarlo. Sigue escribiendo solo en
+  `.devteam/`.
+- **`frontend` e `implementer`** leen el mismo suelo de calidad antes de escribir interfaz y pasan el
+  detector a los archivos que cambian. En `/feature` queda en `logs/diseno.log` con `devteam run`.
+- **`/redesign`** mide con el detector el codigo y las pantallas en local antes del diagnostico, que
+  se hace con sus guias de `critique` y `audit` y gravedades de P0 a P3. El sistema de diseno nuevo
+  queda en `DESIGN.md`.
+- **`/kickoff`** disena las direcciones visuales con su guia de trabajo nuevo y deja `PRODUCT.md` y
+  `DESIGN.md` en la raiz. **`/onboard`** apunta a ellos desde la ficha en lugar de copiarlos.
+- **`/audit` y `/uitest`** suman el detector sobre la carpeta de la interfaz o sobre las URL locales.
+
+Su propio hook revisa cada archivo de interfaz que se edita y hace una pasada completa al final del
+turno. Convive con los de devteam: el suyo avisa de defectos de diseno, el de devteam vigila el
+cierre de la tarea.
+
+Dos cuidados:
+
+- **`DESIGN.md` no es `design.md`.** El primero, en la raiz del proyecto, es el sistema visual de
+  impeccable. El segundo, en `tasks/<slug>/`, es la arquitectura de la tarea que escribe `tech-lead`.
+- **Su modo `live`** abre el servidor de desarrollo con un panel para probar variantes. Si nadie
+  sondea el chat, aplica los cambios lanzando otro agente **sin permisos ni sandbox**. Los agentes de
+  devteam no lo usan. Si lo usas tu, arranca con `IMPECCABLE_LIVE_COPY_AGENT=chat` en el entorno.
+  Nunca contra un sitio desplegado.
 
 ## Modificar el equipo
 

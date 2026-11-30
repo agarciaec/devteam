@@ -231,7 +231,9 @@ Segun el nivel que sugiere el spec y el modo de consumo, como en `/feature`:
 
 Antes, `devteam begin <slug>`. Despues lanza **un** `implementer` con: el slug, la rama, la ruta de su
 `spec.md` y de los documentos de diseno, el modo de consumo, **la ruta de la herramienta devteam, como
-esta levantado el entorno de pruebas y la linea base de fallos**. Recuerdale que no puede preguntar.
+esta levantado el entorno de pruebas y la linea base de fallos**, y si la tarea toca pantallas y el
+inicio de sesion trae la linea "Diseno: impeccable disponible", esa linea tal cual. Recuerdale que no
+puede preguntar.
 Anota su identificador, porque lo vas a necesitar para pedirle correcciones.
 
 ### Verificar

@@ -71,6 +71,10 @@ Cierra todo lo que se pueda cerrar. Que una parte se bloquee no es motivo para d
    sesion: un fallo que ya existia antes de tu cambio se reporta como anterior, no como tuyo.
 3. Cada **criterio de aceptacion** del spec se marca como cumplido solo con evidencia: una prueba que
    pasa, una salida, un `archivo:linea`. Sin evidencia, no esta cumplido.
+   Si la sesion te paso la linea "Diseno: impeccable disponible" y la tarea toca pantallas, lee
+   `reference/craft-floor.md` antes de escribir interfaz y pasa el detector a los archivos de interfaz
+   cambiados con `run <slug> diseno -- <comando> detect --json <archivos>`. Corrige los hallazgos o
+   anota en `log.md` por que se quedan; no silencies reglas.
 4. Si hay pantallas, el script de extremo a extremo de los flujos cambiados, contra la aplicacion en
    marcha, antes que navegador interactivo. Si de verdad no puedes ejecutarlo tras intentar levantarlo,
    dilo: la interfaz queda como **no verificada en ejecucion**.

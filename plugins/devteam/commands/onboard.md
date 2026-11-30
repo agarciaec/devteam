@@ -140,7 +140,10 @@ elegir, equilibrado.>
 ## Sistema de diseno
 <solo si el proyecto tiene interfaz. Libreria de componentes, colores de marca, tipografia, donde
 viven los estilos y tokens, si hay modo oscuro, y como se ve en general: coherente, o cada pantalla
-con su estilo. De aqui depende ui-designer para respetar lo existente en lugar de imponer lo suyo.>
+con su estilo. De aqui depende ui-designer para respetar lo existente en lugar de imponer lo suyo.
+Si existen `DESIGN.md` o `PRODUCT.md` en la raiz (de impeccable), resume en tres lineas y apunta a
+ellos en lugar de copiarlos. Si no existen e impeccable esta instalado (`devteam diseno`), anota que
+`/impeccable document` puede generar `DESIGN.md` a partir del codigo.>
 
 ## Datos sensibles
 <que informacion delicada maneja y bajo que marco regulatorio, o "ninguna". Se concreto:
