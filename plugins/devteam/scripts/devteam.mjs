@@ -896,6 +896,23 @@ export function buscarImpeccable(root, op = {}) {
   return { ...r, disponible: true, origen: hallado.origen, version: hallado.version || '', skill: hallado.dir, lanzador, comando: `sh "${lanzador.split(path.sep).join('/')}"` };
 }
 
+// Plugins con versiones que rompen el trabajo desatendido. context-mode 1.x reescribe cada llamada a
+// Agent despues de que el modo automatico la revisa, y el clasificador la rechaza: los /sprint no
+// pueden lanzar al implementer. La 2.x ya no lo hace.
+export function avisosPlugins(op = {}) {
+  const configDir = op.configDir || process.env.CLAUDE_CONFIG_DIR || path.join(op.home || os.homedir(), '.claude');
+  try {
+    const reg = JSON.parse(fs.readFileSync(path.join(configDir, 'plugins', 'installed_plugins.json'), 'utf8'));
+    const avisos = [];
+    for (const [clave, lista] of Object.entries(reg.plugins || {})) {
+      if (!clave.startsWith('context-mode@')) continue;
+      const v = [].concat(lista).map((i) => i?.version).filter(Boolean).sort(compararVersion).pop() || '';
+      if (/^[01]\./.test(v)) avisos.push(`Aviso: context-mode ${v} reescribe las llamadas a Agent y el modo automatico las rechaza ("a hook changed this call's input"): /sprint no podra lanzar al implementer. Propon al usuario actualizarlo (claude plugin marketplace update context-mode y claude plugin update ${clave}; la 2.x necesita Node 24.15 o superior). Si un lanzamiento se rechaza por eso, no lo reintentes: dilo.`);
+    }
+    return avisos;
+  } catch { return []; }
+}
+
 export function textoImpeccable(i) {
   if (!i.disponible) return '';
   return `Diseno: impeccable disponible (${i.origen}${i.version ? ` ${i.version}` : ''}). Guias: ${i.skill.split(path.sep).join('/')} (SKILL.md y reference/). Detector: ${i.comando} detect --json <archivos o URL local>. PRODUCT.md: ${i.product ? 'si' : 'no'}, DESIGN.md: ${i.design ? 'si' : 'no'}. Pasa esta linea a ui-designer, frontend e implementer cuando la tarea toque pantallas.`;
@@ -928,6 +945,7 @@ export function textoInicio(root, rutaScript, ahora = new Date(), op = {}) {
   for (const s of e.sprints.filter((x) => x.reanudable)) L.push(`Sprint sin terminar: runs/${s.run} (hace ${s.dias} dias). Si el usuario quiere continuarlo: /devteam:sprint (ofrece reanudar).`);
   const dis = textoImpeccable(buscarImpeccable(root, op));
   if (dis) L.splice(3, 0, dis);
+  for (const a of avisosPlugins(op)) L.push(a);
   for (const a of revisarProyecto(root).avisos.filter((x) => !x.startsWith('formato anterior')).slice(0, 3)) L.push(`Aviso: ${a}`);
   return L.slice(0, 40).join('\n');
 }
@@ -939,19 +957,42 @@ export function textoInicio(root, rutaScript, ahora = new Date(), op = {}) {
 // Filtro rapido: si el comando no menciona nada de esto, la guardia no hace ni lee nada.
 export const RE_GUARDIA = /(psql|mysql|mariadb|mongo|sqlcmd|pg_dump|pg_restore|redis-cli|ssh|scp|rsync|curl|wget|:\/\/|_HOST=|--no-verify|\bgit\b|docker|podman|\brm\b)/i;
 
-export function partirComando(cmd) {
+// El cuerpo de un heredoc (cat > x <<'EOF' ... EOF) se escribe en un archivo, no se ejecuta: no se
+// evalua. Solo se quita si aparece la linea de cierre; si no, se deja todo para no perder nada.
+export function quitarHeredocs(cmd) {
+  const lineas = cmd.split('\n');
+  const out = [];
+  for (let i = 0; i < lineas.length; i++) {
+    out.push(lineas[i]);
+    const m = lineas[i].match(/(?<!<)<<(-?)\s*(['"]?)([A-Za-z_][\w.-]*)\2/);
+    if (!m) continue;
+    const fin = lineas.findIndex((l, j) => j > i && (m[1] ? l.replace(/^\t+/, '') : l) === m[3]);
+    if (fin > i) i = fin;
+  }
+  return out.join('\n');
+}
+
+export function partirComando(cmdOriginal) {
+  const cmd = quitarHeredocs(cmdOriginal);
   const segmentos = [];
   let tokens = [];
   let actual = '';
   let comilla = null;
   let enToken = false;
-  const cerrarToken = () => { if (enToken) tokens.push(actual); actual = ''; enToken = false; };
-  const cerrarSegmento = () => { cerrarToken(); if (tokens.length) segmentos.push(tokens); tokens = []; };
+  let saltar = false; // el destino de una redireccion (>/dev/null, 2>&1) no es un argumento
+  const cerrarToken = () => { if (enToken) { if (saltar) saltar = false; else tokens.push(actual); } actual = ''; enToken = false; };
+  const cerrarSegmento = () => { cerrarToken(); saltar = false; if (tokens.length) segmentos.push(tokens); tokens = []; };
   for (let i = 0; i < cmd.length; i++) {
     const c = cmd[i];
     if (comilla) { if (c === comilla) comilla = null; else actual += c; continue; }
     if (c === '"' || c === "'") { comilla = c; enToken = true; continue; }
     if (c === '\\' && i + 1 < cmd.length) { actual += cmd[++i]; enToken = true; continue; }
+    if (c === '>' || c === '<' || (c === '&' && cmd[i + 1] === '>')) {
+      if (enToken && /^\d+$/.test(actual)) { actual = ''; enToken = false; } else cerrarToken();
+      while ('<>&|'.includes(cmd[i + 1] || ' ')) i++;
+      saltar = true;
+      continue;
+    }
     if (c === ';' || c === '\n' || c === '|' || c === '&') {
       cerrarSegmento();
       if ((c === '|' || c === '&') && cmd[i + 1] === c) i++;
@@ -988,7 +1029,34 @@ export function evaluarComando(cmd, ctx) {
     }
     return { decision: 'ask', motivo: `el comando menciona "${h}", declarado como produccion en la ficha. Confirma que es una accion tuya y no una prueba.` };
   }
-  for (const seg of partirComando(cmd)) {
+  // Variables asignadas en el mismo comando (VOL=x, export VOL=x, for v in a b) para poder juzgar
+  // "docker rm $VOL". Una variable que no se puede resolver aqui no se juzga: preguntar por cada una
+  // detenia los sprints sin aportar nada.
+  const vars = new Map();
+  const segs = partirComando(cmd);
+  for (const seg of segs) {
+    const s = seg[0] === 'export' || seg[0] === 'local' || seg[0] === 'declare' ? seg.slice(1) : seg;
+    for (const tok of s) { const m = tok.match(/^([A-Za-z_]\w*)=(.*)$/s); if (m) vars.set(m[1], [m[2]]); else break; }
+    if (seg[0] === 'for' && seg[2] === 'in') vars.set(seg[1], seg.slice(3));
+  }
+  const expandir = (n) => {
+    if (!n.includes('$') || /\$\(|`/.test(n)) return [n]; // literal, o sustitucion de comandos: se juzga tal cual
+    const sola = n.match(/^\$\{?([A-Za-z_]\w*)\}?$/);
+    if (sola && vars.has(sola[1])) return vars.get(sola[1]).filter((v) => !v.includes('$'));
+    let desconocida = false;
+    const r = n.replace(/\$\{?([A-Za-z_]\w*)\}?/g, (_, v) => {
+      const val = vars.get(v);
+      if (!val || val.length !== 1 || val[0].includes('$')) { desconocida = true; return ''; }
+      return val[0];
+    });
+    return desconocida ? [] : [r];
+  };
+  // "do docker rm x", "then sudo docker rm x", "FOO=1 docker rm x": el programa es docker.
+  const PREVIOS = new Set(['do', 'then', 'else', 'elif', 'if', 'while', 'until', '!', '{', '(', 'sudo', 'nohup', 'time', 'command', 'exec', 'env']);
+  for (const segCompleto of segs) {
+    let k = 0;
+    while (k < segCompleto.length && (PREVIOS.has(segCompleto[k]) || /^[A-Za-z_]\w*=/.test(segCompleto[k]))) k++;
+    const seg = segCompleto.slice(k).map((x) => x.replace(/^\(+|\)+$/g, '') || x);
     const [prog, ...args] = seg;
     if (!prog) continue;
     const base = path.basename(prog).toLowerCase();
@@ -1038,8 +1106,9 @@ export function evaluarComando(cmd, ctx) {
       }
       const destructivo = (s1 === 'rm' || s1 === 'kill' || s1 === 'rmi') ? sinFlags.slice(1)
         : ((s1 === 'container' && ['rm', 'kill'].includes(s2)) || (s1 === 'volume' && s2 === 'rm')) ? sinFlags.slice(2) : null;
-      if (destructivo && destructivo.length) {
-        const ajenos = prefijos.length ? destructivo.filter((n) => !prefijos.some((p) => n.startsWith(p))) : destructivo;
+      const nombres = destructivo ? destructivo.flatMap(expandir) : null;
+      if (nombres && nombres.length) {
+        const ajenos = prefijos.length ? nombres.filter((n) => !prefijos.some((p) => n.startsWith(p))) : nombres;
         if (ajenos.length) {
           return { decision: 'ask', motivo: prefijos.length
             ? `${ajenos.join(', ')} no lleva el prefijo de este proyecto (${prefijos.map((p) => `"${p}"`).join(' o ')}): puede ser de otro proyecto de la maquina.`
@@ -1080,6 +1149,11 @@ export function guardia(entrada) {
     },
   });
   if (r.decision === 'allow') return null;
+  // En un /sprint de esta sesion nadie va a responder: preguntar lo deja parado horas. Se deniega
+  // con el motivo, y el modelo sigue por otro camino o lo deja anotado para el informe.
+  if (r.decision === 'ask' && sprintActivoDe(root, entrada.session_id)) {
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `devteam: ${r.motivo} Hay un /sprint en curso y nadie puede confirmarlo: no lo hagas ahora. Si es un recurso de esta tarea, usa nombres con el prefijo del proyecto; si no, dejalo anotado para el informe y sigue con lo demas.` } };
+  }
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: r.decision, permissionDecisionReason: `devteam: ${r.motivo}` } };
 }
 
@@ -1100,6 +1174,8 @@ export function cierre(entrada) {
     let activa;
     try { activa = JSON.parse(leer(marca)); } catch { continue; }
     if (activa.session_id !== sesion || t.antiguo || t.data.estado === 'en-curso') continue;
+    // Devuelta a pendiente (o abandonada): no dice estar terminada, asi que no hay cierre que vigilar.
+    if (t.data.estado === 'pendiente' || t.data.estado === 'abandonada') { fs.rmSync(marca, { force: true }); continue; }
     const r = comprobarTarea(root, t.slug);
     if (r.ok) { fs.rmSync(marca, { force: true }); continue; }
     pendientes.push({ t, marca, errores: r.errores });

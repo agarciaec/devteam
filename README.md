@@ -662,13 +662,17 @@ poda—. Desde la 0.14, lo comprobable lo comprueba codigo:
   `.backup`, `.sql.gz` y la carpeta `backups/`). Lo que puede ser legitimo se **pregunta**: borrar
   contenedores o volumenes sin el `prefijo_contenedores` del proyecto (varios proyectos comparten
   maquina; si usa varios prefijos, van como lista), `docker ... prune`, `compose down -v` y borrados recursivos fuera del
-  proyecto. Tarda unos 70 ms por comando y no lee nada si el comando no le concierne.
+  proyecto. Tarda unos 70 ms por comando y no lee nada si el comando no le concierne. No juzga lo
+  que no se ejecuta: los destinos de las redirecciones (`>/dev/null`, `2>&1`) ni el cuerpo de un
+  heredoc que escribe un script. Resuelve las variables asignadas en el mismo comando y no pregunta por
+  las que no puede ver. **Durante un `/sprint` no pregunta nunca**, porque nadie va a responder:
+  deniega con el motivo y el modelo sigue por otro camino o lo anota para el informe.
 - **Comprobacion de cierre al terminar cada turno.** Si una tarea de la sesion dice estar cerrada,
   parcial o bloqueada sin cumplir el minimo (commit, pruebas en `ok`, prueba de extremo a extremo si
   toca pantallas, que falta si es parcial), el turno no termina: se le devuelve al modelo lo que
   falta. Si insiste, deja pasar, pero la tarea queda como `parcial` con el motivo en su `log.md`: el
   indice nunca dice "cerrada" sin serlo. Las tareas que siguen "en curso" no se tocan, porque pueden
-  estar esperando tu respuesta. Cerrar a mano una tarea que venia parcial o pendiente sin cumplir el
+  estar esperando tu respuesta. Una tarea devuelta a `pendiente` tampoco: no dice estar terminada. Cerrar a mano una tarea que venia parcial o pendiente sin cumplir el
   minimo se permite, pero la herramienta avisa y lo anota en su `log.md`.
 - **Verificacion con evidencia.** `ok` en las pruebas debe venir de una ejecucion con `devteam run`,
   cuya salida queda en `logs/`; si no la hay, `check` avisa. Una tarea que no cambia codigo
@@ -684,6 +688,11 @@ poda—. Desde la 0.14, lo comprobable lo comprueba codigo:
   `.env` real anulado, y en informes y logs solo conteos y agregados. Los dumps los pones tu: el
   equipo nunca se conecta a produccion para obtenerlos, y la guardia impide versionarlos. Sin dumps,
   datos sinteticos (`datos_prueba` en la cabecera de la ficha).
+
+**Otros plugins con hooks.** context-mode 1.x reescribia cada llamada a Agent despues de que el modo
+automatico la revisaba, y el clasificador la rechazaba: los `/sprint` no podian lanzar al
+`implementer`. La 2.x ya no lo hace (necesita Node 24.15 o superior). Si el inicio de sesion detecta
+la 1.x, avisa y propone actualizarla.
 
 El repositorio del plugin tiene su propio `pre-commit` (`.githooks/`): no deja confirmar cambios de
 un plugin sin subir su version, ni un README que no cuadre con los comandos, ni la herramienta con

@@ -639,3 +639,62 @@ test('diseno: sin registro elige la version mas alta de la cache; el skill del p
   skillImpeccable(path.join(root, '.claude', 'skills', 'impeccable'));
   assert.equal(buscarImpeccable(root, { configDir: cfg }).origen, 'proyecto');
 });
+
+// ---------------------------------------------------------------- falsos positivos que paraban sprints
+
+import { avisosPlugins, quitarHeredocs } from '../devteam.mjs';
+
+test('la guardia ignora redirecciones como si fueran nombres de contenedor', () => {
+  assert.deepEqual(partirComando('docker rm -f demo-x >/dev/null 2>&1; echo ok'), [['docker', 'rm', '-f', 'demo-x'], ['echo', 'ok']]);
+  assert.deepEqual(partirComando('docker rm demo-x &> log.txt'), [['docker', 'rm', 'demo-x']]);
+  assert.equal(decide('docker rm -f demo-task-acceso-be >/dev/null 2>&1'), 'allow');
+  assert.equal(decide('docker volume rm demo-v 2> /tmp/err'), 'allow');
+  assert.equal(decide('docker rm -f otro-proyecto >/dev/null'), 'ask');
+});
+
+test('la guardia no evalua el cuerpo de un heredoc, que se escribe y no se ejecuta', () => {
+  const cmd = "cat > correr.sh <<'EOF'\ndocker rm -f $VOL >/dev/null\ndocker volume rm cualquiera\nEOF\nchmod +x correr.sh";
+  assert.equal(quitarHeredocs(cmd), "cat > correr.sh <<'EOF'\nchmod +x correr.sh");
+  assert.equal(decide(cmd), 'allow');
+  // Sin linea de cierre no se quita nada: no se pierde un comando real.
+  assert.equal(decide('cat <<EOF\ndocker rm otro'), 'ask');
+});
+
+test('la guardia resuelve variables del mismo comando y no juzga las que no puede ver', () => {
+  assert.equal(decide('VOL=demo-v; docker volume rm $VOL'), 'allow');
+  assert.equal(decide('export VOL=otro-v && docker volume rm "$VOL"'), 'ask');
+  assert.equal(decide('P=demo-; docker rm ${P}task-x'), 'allow');
+  assert.equal(decide('for c in demo-a demo-b; do docker rm -f $c; done'), 'allow');
+  assert.equal(decide('for c in demo-a otro-b; do docker rm -f $c; done'), 'ask');
+  assert.equal(decide('docker rm -f $be'), 'allow');
+  assert.equal(decide('docker volume rm $(docker volume ls -q)'), 'ask', 'la sustitucion de comandos sigue preguntando');
+});
+
+test('en un sprint de la sesion, lo que preguntaria se deniega con motivo en vez de parar', () => {
+  const root = proyecto({ '.devteam/context.md': '---\nprefijo_contenedores: demo-\n---\n# Ficha\n' });
+  fs.mkdirSync(path.join(root, '.devteam/runs/2026-12-01'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.devteam/runs/2026-12-01/run.md'), '---\nestado: en-curso\nsession_id: s-1\n---\n# Sprint\n');
+  const enSprint = guardia({ cwd: root, session_id: 's-1', tool_input: { command: 'docker volume rm task_sprint2_media' } }).hookSpecificOutput;
+  assert.equal(enSprint.permissionDecision, 'deny');
+  assert.match(enSprint.permissionDecisionReason, /sprint en curso/);
+  assert.equal(guardia({ cwd: root, session_id: 'otra', tool_input: { command: 'docker volume rm task_sprint2_media' } }).hookSpecificOutput.permissionDecision, 'ask');
+});
+
+test('el cierre no bloquea una tarea devuelta a pendiente y le quita la marca', async () => {
+  const root = proyecto({ '.devteam/context.md': '# Ficha\n' });
+  await tareaActiva(root, 'combos', 's-9', ['estado=pendiente']);
+  assert.equal(cierre({ cwd: root, session_id: 's-9' }), null);
+  assert.equal(fs.existsSync(path.join(root, '.devteam/tasks/combos/.activa')), false);
+});
+
+test('aviso al iniciar si context-mode es 1.x; nada con la 2.x', () => {
+  const cfg = fs.mkdtempSync(path.join(os.tmpdir(), 'devteam-cfg-'));
+  fs.mkdirSync(path.join(cfg, 'plugins'), { recursive: true });
+  const reg = (v) => fs.writeFileSync(path.join(cfg, 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: { 'context-mode@context-mode': [{ version: v, installPath: '/x' }] } }));
+  reg('1.0.169');
+  assert.match(avisosPlugins({ configDir: cfg })[0], /context-mode 1\.0\.169 reescribe las llamadas a Agent/);
+  const root = proyecto({ '.devteam/context.md': '# Ficha\n' });
+  assert.match(textoInicio(root, '/r/devteam.mjs', new Date(), { configDir: cfg }), /context-mode 1\.0\.169/);
+  reg('2.2.4');
+  assert.deepEqual(avisosPlugins({ configDir: cfg }), []);
+});

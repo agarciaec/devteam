@@ -198,6 +198,11 @@ al principio**, y los implementadores lo reutilizan:
 5. **Deja la receta escrita en `## Entorno de pruebas` de la ficha ahora, no al final**: contenedores
    y servicios, base de datos de pruebas, dump y comando de restauracion, datos de prueba, como saber
    que esta sano y como bajarlo. Si el sprint se corta, la proxima sesion la encuentra.
+6. **Nombra con el prefijo del proyecto todo lo que crees** (contenedores, volumenes, bases de
+   prueba): durante el sprint la guardia de devteam no pregunta, **deniega** lo que otras veces
+   preguntaria, como borrar un contenedor o volumen sin el `prefijo_contenedores` de la ficha, porque
+   nadie va a responder. Si te deniega algo, no lo reintentes con otra forma: usa el prefijo, o deja
+   la limpieza anotada para el informe y sigue.
 
 Si tras intentarlo algo no se puede levantar, el sprint **sigue**, pero ese limite se reporta en el
 informe como "no verificado" en todas las tareas que dependen de ello.
@@ -265,6 +270,11 @@ Sin leer codigo, solo con su informe:
   `git stash push -m "sprint <slug>"`, marca la tarea como **parcial** y documentalo. No saltes el
   hook.
 - Vuelve a la rama principal con el arbol limpio y pasa a la siguiente.
+
+**Si el modo automatico rechaza lanzar un agente** con "a hook changed this call's input", la causa
+es otro plugin que reescribe la llamada (context-mode 1.x lo hacia con todas las llamadas a Agent;
+la 2.x ya no). Reintentarlo da el mismo rechazo: no insistas. Dilo en el informe con esa causa, y si
+ninguna tarea puede avanzar sin el agente, para el sprint.
 
 **Si una tarea falla del todo**, no pares el sprint: registrala como bloqueada con la causa y sigue
 con las demas. Solo paras si el error afecta a todas (el proyecto no compila ni en la rama
