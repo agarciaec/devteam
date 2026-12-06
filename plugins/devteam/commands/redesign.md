@@ -22,9 +22,10 @@ termina con una aplicacion mas incoherente que la de partida.
 1. Lee `.devteam/context.md`, en particular el apartado de sistema de diseno, y `decisions.md`. Si no
    hay ficha, propon `/onboard` primero.
 2. Crea `.devteam/redesign/<fecha>/` para este trabajo.
-   Comprueba si esta impeccable: la linea "Diseno: impeccable disponible" del inicio de sesion, o
-   `devteam diseno`. Si esta, pasa esa linea a `ui-designer` en todas las fases. Si no esta, ofrece
-   instalarlo una vez (ver el README del plugin) y sigue sin el si el usuario no quiere.
+   Comprueba que herramientas de diseno hay: la linea "Diseno: ..." del inicio de sesion, o
+   `devteam diseno`. Pasa esa linea a `ui-designer` en todas las fases. Si falta alguna que este
+   rediseno aprovecharia, ofrece instalarla una vez (ver el README del plugin) y sigue sin ella si el
+   usuario no quiere.
 3. Pregunta al usuario lo que el codigo no dice, **en una sola tanda**: quien usa la aplicacion y en
    que dispositivo, que tareas hacen mas a menudo, de que se quejan, y si hay identidad de marca que
    haya que conservar. Un rediseno sin saber para quien es se convierte en una cuestion de gusto.
@@ -69,8 +70,17 @@ contexto solo el recuento por regla. Nunca sobre produccion.
 
 Con impeccable, `ui-designer` hace el diagnostico con sus guias de `critique` (puntuacion por
 heuristicas) y `audit` (accesibilidad, rendimiento, temas y adaptacion, de P0 bloqueante a P3
-pulido), y parte de los JSON del detector en lugar de buscar a ojo lo que ya esta medido. Cada
-hallazgo conserva su gravedad P0 a P3, que despues ordena las etapas.
+pulido), y parte de los JSON del detector en lugar de buscar a ojo lo que ya esta medido. Con
+Frontend-Design-Audit, la parte de **usabilidad** del diagnostico sigue sus 15 principios (solo su
+evaluacion, sin implementar). Cada hallazgo lleva la gravedad del equipo, que despues ordena las
+etapas:
+
+| Equipo | impeccable | Frontend-Design-Audit |
+|---|---|---|
+| critica | P0 | 4 |
+| alta | P1 | 3 |
+| media | P2 | 2 |
+| baja | P3 | 1 |
 
 ## Fase 3: Decidir el nivel de intervencion
 
@@ -89,6 +99,12 @@ pantallas representativas** —la mas usada y la mas compleja— para que el usu
 sobre sus pantallas reales, no sobre un ejemplo generico. En el nivel 3, dos direcciones contrastadas,
 cada una sobre **una** pantalla; la elegida se extiende despues a la segunda. El nivel 1 no necesita
 prototipos: son correcciones que se describen y se ven al implementarlas.
+
+Para los prototipos, `ui-designer` usa las herramientas que haya. UI/UX Pro Max fundamenta cada
+direccion, en el nivel 3 con una busqueda distinta por direccion para que contrasten. frontend-design
+solo entra en el nivel 3, porque en el 2 se conserva la identidad. Si el proyecto es React/Tailwind
+y hay 21st, la sesion principal puede buscar en su catalogo referencias de componentes, con
+descripciones genericas.
 
 `ui-designer` ya corre en `sonnet` por defecto; en **modo maximo**, convocalo con `model` `opus`.
 

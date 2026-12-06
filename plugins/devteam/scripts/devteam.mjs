@@ -855,45 +855,106 @@ export async function ejecutar(root, slug, etiqueta, comando, io) {
   return codigo;
 }
 
-// ---------------------------------------------------------------- impeccable (diseno)
-// Integracion opcional con https://github.com/pbakaus/impeccable: si esta instalado (plugin, skill
-// global o skill del proyecto), devteam pasa su ruta a ui-designer, frontend e implementer, que leen
-// sus guias y ejecutan su detector. Nunca se instala desde aqui.
+// ---------------------------------------------------------------- herramientas de diseno
+// Integracion opcional con herramientas de diseno de terceros. devteam no las instala: si estan, pasa
+// su ruta a ui-designer, frontend e implementer, que leen sus guias y ejecutan sus scripts.
+//   impeccable            guias por encargo y detector determinista (pbakaus/impeccable)
+//   frontend-design       direccion estetica de lo nuevo (Anthropic, claude-plugins-official)
+//   ui-ux-pro-max         base consultable de estilos, paletas, tipografias y reglas UX; necesita Python 3
+//   frontend-design-audit auditoria de usabilidad con 15 principios y severidad 0-4 (mistyhx)
+//   21st                  catalogo y generacion de componentes React/Tailwind (servidor MCP externo)
 
 function compararVersion(a, b) {
   return String(a).localeCompare(String(b), undefined, { numeric: true });
 }
 
-export function buscarImpeccable(root, op = {}) {
-  const home = op.home || os.homedir();
-  const configDir = op.configDir || process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
-  const esSkill = (d) => d && fs.existsSync(path.join(d, 'SKILL.md')) && fs.existsSync(path.join(d, 'scripts'));
+const HERRAMIENTAS = [
+  { id: 'impeccable', plugin: 'impeccable', skill: 'impeccable', rel: ['skills/impeccable'], scripts: true },
+  { id: 'frontendDesign', plugin: 'frontend-design', skill: 'frontend-design', rel: ['skills/frontend-design'] },
+  { id: 'uiuxProMax', plugin: 'ui-ux-pro-max', skill: 'ui-ux-pro-max', rel: ['.claude/skills/ui-ux-pro-max', 'skills/ui-ux-pro-max', 'src/ui-ux-pro-max'], scripts: true },
+  { id: 'designAudit', plugin: 'frontend-design-audit', skill: 'frontend-design-audit', rel: ['.claude/skills/frontend-design-audit', 'skills/frontend-design-audit'] },
+];
+
+function configDe(op) {
+  return op.configDir || process.env.CLAUDE_CONFIG_DIR || path.join(op.home || os.homedir(), '.claude');
+}
+
+function registroPlugins(configDir) {
+  try { return JSON.parse(fs.readFileSync(path.join(configDir, 'plugins', 'installed_plugins.json'), 'utf8')).plugins || {}; } catch { return {}; }
+}
+
+// Busca el skill en el proyecto, en el plugin instalado (registro y cache) y en los skills del usuario.
+export function buscarSkill(root, h, op = {}) {
+  const configDir = configDe(op);
+  const esSkill = (d) => d && fs.existsSync(path.join(d, 'SKILL.md')) && (!h.scripts || fs.existsSync(path.join(d, 'scripts')));
   const candidatos = [];
-  if (root) candidatos.push({ origen: 'proyecto', dir: path.join(root, '.claude', 'skills', 'impeccable') });
-  // Plugin: primero el registro de instalados (la version activa), despues la cache.
-  try {
-    const reg = JSON.parse(fs.readFileSync(path.join(configDir, 'plugins', 'installed_plugins.json'), 'utf8'));
-    for (const [clave, lista] of Object.entries(reg.plugins || {})) {
-      if (!clave.startsWith('impeccable@')) continue;
-      for (const i of [].concat(lista).sort((x, y) => compararVersion(y.version, x.version))) {
-        if (i?.installPath) candidatos.push({ origen: 'plugin', version: i.version, dir: path.join(i.installPath, 'skills', 'impeccable') });
-      }
-    }
-  } catch { /* sin registro */ }
+  if (root) candidatos.push({ origen: 'proyecto', dir: path.join(root, '.claude', 'skills', h.skill) });
+  const enPlugin = (raiz, version) => { for (const r of h.rel) candidatos.push({ origen: 'plugin', version, dir: path.join(raiz, ...r.split('/')) }); };
+  for (const [clave, lista] of Object.entries(op.registro || registroPlugins(configDir))) {
+    if (!clave.startsWith(`${h.plugin}@`)) continue;
+    for (const i of [].concat(lista).sort((x, y) => compararVersion(y?.version, x?.version))) if (i?.installPath) enPlugin(i.installPath, i.version);
+  }
   try {
     const cache = path.join(configDir, 'plugins', 'cache');
     for (const mk of fs.readdirSync(cache)) {
-      const base = path.join(cache, mk, 'impeccable');
+      const base = path.join(cache, mk, h.plugin);
       if (!fs.existsSync(base)) continue;
-      for (const v of fs.readdirSync(base).sort(compararVersion).reverse()) candidatos.push({ origen: 'plugin', version: v, dir: path.join(base, v, 'skills', 'impeccable') });
+      for (const v of fs.readdirSync(base).sort(compararVersion).reverse()) enPlugin(path.join(base, v), v);
     }
   } catch { /* sin cache */ }
-  candidatos.push({ origen: 'usuario', dir: path.join(configDir, 'skills', 'impeccable') });
-  const r = { disponible: false, product: !!root && fs.existsSync(path.join(root, 'PRODUCT.md')), design: !!root && fs.existsSync(path.join(root, 'DESIGN.md')) };
+  candidatos.push({ origen: 'usuario', dir: path.join(configDir, 'skills', h.skill) });
   const hallado = candidatos.find((c) => esSkill(c.dir));
-  if (!hallado) return r;
-  const lanzador = path.join(hallado.dir, 'scripts', 'impeccable');
-  return { ...r, disponible: true, origen: hallado.origen, version: hallado.version || '', skill: hallado.dir, lanzador, comando: `sh "${lanzador.split(path.sep).join('/')}"` };
+  return hallado ? { disponible: true, origen: hallado.origen, version: hallado.version || '', skill: hallado.dir } : { disponible: false };
+}
+
+const barras = (p) => p.split(path.sep).join('/');
+
+function buscarPython(op) {
+  if (op.python !== undefined) return op.python;
+  for (const p of ['python3', 'python']) {
+    const r = spawnSync(p, ['--version'], { encoding: 'utf8', timeout: 3000 });
+    if (r.status === 0 && /Python 3/.test(`${r.stdout}${r.stderr}`)) return p;
+  }
+  return '';
+}
+
+// 21st: servidor MCP remoto. Basta con saber si esta configurado (usuario, proyecto o plugin).
+function buscar21st(root, op) {
+  const configDir = configDe(op);
+  // Sin CLAUDE_CONFIG_DIR, ~/.claude.json esta junto a ~/.claude; con el, dentro.
+  const archivos = [path.join(path.dirname(configDir), '.claude.json'), path.join(configDir, '.claude.json')];
+  if (root) archivos.push(path.join(root, '.mcp.json'));
+  for (const a of [...new Set(archivos)]) {
+    try { if (/21st\.dev\/api\/mcp|@21st-dev\/(magic|cli)/.test(fs.readFileSync(a, 'utf8'))) return { disponible: true, origen: 'mcp' }; } catch { /* no existe */ }
+  }
+  for (const clave of Object.keys(op.registro || registroPlugins(configDir))) {
+    if (/^(21st|magic|magic-mcp)@/.test(clave)) return { disponible: true, origen: 'plugin' };
+  }
+  return { disponible: false };
+}
+
+export function buscarHerramientasDiseno(root, op = {}) {
+  const configDir = configDe(op);
+  const o = { ...op, registro: op.registro || registroPlugins(configDir) };
+  const r = { product: !!root && fs.existsSync(path.join(root, 'PRODUCT.md')), design: !!root && fs.existsSync(path.join(root, 'DESIGN.md')) };
+  for (const h of HERRAMIENTAS) r[h.id] = buscarSkill(root, h, o);
+  if (r.impeccable.disponible) {
+    const lanzador = path.join(r.impeccable.skill, 'scripts', 'impeccable');
+    Object.assign(r.impeccable, { lanzador, comando: `sh "${barras(lanzador)}"` });
+  }
+  if (r.uiuxProMax.disponible) {
+    const python = buscarPython(op);
+    Object.assign(r.uiuxProMax, { python, comando: python ? `${python} "${barras(path.join(r.uiuxProMax.skill, 'scripts', 'search.py'))}"` : '' });
+  }
+  r.magic21st = buscar21st(root, o);
+  r.alguna = HERRAMIENTAS.some((h) => r[h.id].disponible) || r.magic21st.disponible;
+  return r;
+}
+
+// Compatibilidad: la forma anterior, solo impeccable.
+export function buscarImpeccable(root, op = {}) {
+  const r = buscarHerramientasDiseno(root, { ...op, python: '' });
+  return { ...r.impeccable, product: r.product, design: r.design };
 }
 
 // Plugins con versiones que rompen el trabajo desatendido. context-mode 1.x reescribe cada llamada a
@@ -913,9 +974,16 @@ export function avisosPlugins(op = {}) {
   } catch { return []; }
 }
 
-export function textoImpeccable(i) {
-  if (!i.disponible) return '';
-  return `Diseno: impeccable disponible (${i.origen}${i.version ? ` ${i.version}` : ''}). Guias: ${i.skill.split(path.sep).join('/')} (SKILL.md y reference/). Detector: ${i.comando} detect --json <archivos o URL local>. PRODUCT.md: ${i.product ? 'si' : 'no'}, DESIGN.md: ${i.design ? 'si' : 'no'}. Pasa esta linea a ui-designer, frontend e implementer cuando la tarea toque pantallas.`;
+export function textoDiseno(d) {
+  if (!d.alguna) return '';
+  const p = [];
+  const ver = (x) => `${x.origen}${x.version ? ` ${x.version}` : ''}`;
+  if (d.impeccable.disponible) p.push(`impeccable disponible (${ver(d.impeccable)}): guias en ${barras(d.impeccable.skill)} (SKILL.md y reference/), detector ${d.impeccable.comando} detect --json <archivos o URL local>`);
+  if (d.frontendDesign.disponible) p.push(`frontend-design (${ver(d.frontendDesign)}): ${barras(path.join(d.frontendDesign.skill, 'SKILL.md'))}`);
+  if (d.uiuxProMax.disponible) p.push(d.uiuxProMax.comando ? `UI/UX Pro Max (${ver(d.uiuxProMax)}): ${d.uiuxProMax.comando} "<consulta>" [--design-system | --domain ux|style|typography|color|chart | --stack <stack>]` : `UI/UX Pro Max instalado pero sin Python 3: su buscador no se puede usar`);
+  if (d.designAudit.disponible) p.push(`Frontend-Design-Audit (${ver(d.designAudit)}): ${barras(path.join(d.designAudit.skill, 'SKILL.md'))}`);
+  if (d.magic21st.disponible) p.push('21st MCP configurado: solo lo llama la sesion principal, con descripciones genericas');
+  return `Diseno: ${p.join('; ')}. PRODUCT.md: ${d.product ? 'si' : 'no'}, DESIGN.md: ${d.design ? 'si' : 'no'}. Pasa esta linea a ui-designer, frontend e implementer cuando la tarea toque pantallas.`;
 }
 
 // ---------------------------------------------------------------- hooks
@@ -943,7 +1011,7 @@ export function textoInicio(root, rutaScript, ahora = new Date(), op = {}) {
   for (const t of e.enCurso) L.push(`- en curso ${t.slug}${t.activa?.desde ? ` desde ${t.activa.desde.slice(0, 16)}` : ''}`);
   for (const a of e.abiertas.slice(0, 3)) L.push(`- ${a.estado} ${a.slug}: ${a.falta.slice(0, 120)}`);
   for (const s of e.sprints.filter((x) => x.reanudable)) L.push(`Sprint sin terminar: runs/${s.run} (hace ${s.dias} dias). Si el usuario quiere continuarlo: /devteam:sprint (ofrece reanudar).`);
-  const dis = textoImpeccable(buscarImpeccable(root, op));
+  const dis = textoDiseno(buscarHerramientasDiseno(root, op));
   if (dis) L.splice(3, 0, dis);
   for (const a of avisosPlugins(op)) L.push(a);
   for (const a of revisarProyecto(root).avisos.filter((x) => !x.startsWith('formato anterior')).slice(0, 3)) L.push(`Aviso: ${a}`);
@@ -1272,7 +1340,8 @@ const AYUDA = `devteam <subcomando>
   begin <slug> | end <slug>        marca o cierra la tarea en curso de esta sesion
   lint [--json]                    limites de la ficha y coherencia de .devteam/
   migrate [--apply] [--json]       convierte el formato anterior (sin --apply solo simula)
-  diseno [--json]                  si impeccable esta instalado: sus guias, su detector, PRODUCT.md y DESIGN.md
+  diseno [--json]                  herramientas de diseno instaladas (impeccable, frontend-design, UI/UX Pro Max,
+                                   Frontend-Design-Audit, 21st), PRODUCT.md y DESIGN.md
   hook session-start               uso interno de los hooks
 Opcion comun: --root <dir> (por defecto, el directorio con .devteam/ mas cercano).`;
 
@@ -1284,13 +1353,15 @@ export async function main(argv, io = { out: (s) => process.stdout.write(s), err
   if (cmd === 'diseno') {
     // No exige .devteam/: sirve tambien antes de /onboard o /kickoff.
     const dir = op.root ? path.resolve(op.root) : (buscarRaiz(env.DEVTEAM_ROOT || process.cwd()) || process.cwd());
-    const i = buscarImpeccable(dir, { configDir: env.CLAUDE_CONFIG_DIR || undefined });
-    if (op.json) { io.out(JSON.stringify(i, null, 2) + '\n'); return 0; }
-    if (!i.disponible) {
-      io.out('impeccable: no instalado. Para usarlo: /plugin marketplace add pbakaus/impeccable y despues /plugin install impeccable@impeccable (o npx impeccable install en el proyecto).\n');
-      return 0;
-    }
-    io.out(`impeccable: disponible (${i.origen}${i.version ? ` ${i.version}` : ''})\nguias: ${i.skill}\ndetector: ${i.comando} detect --json <archivos o URL local>\nPRODUCT.md: ${i.product ? 'si' : 'no'}  DESIGN.md: ${i.design ? 'si' : 'no'}\n`);
+    const d = buscarHerramientasDiseno(dir, { configDir: env.CLAUDE_CONFIG_DIR || undefined });
+    if (op.json) { io.out(JSON.stringify(d, null, 2) + '\n'); return 0; }
+    const fila = (nombre, x, detalle, instalar) => io.out(`${nombre.padEnd(22)} ${x.disponible ? `si (${x.origen}${x.version ? ` ${x.version}` : ''})${detalle ? `: ${detalle}` : ''}` : `no. Instalar: ${instalar}`}\n`);
+    fila('impeccable', d.impeccable, d.impeccable.comando, '/plugin marketplace add pbakaus/impeccable; /plugin install impeccable@impeccable');
+    fila('frontend-design', d.frontendDesign, d.frontendDesign.skill, '/plugin install frontend-design@claude-plugins-official');
+    fila('UI/UX Pro Max', d.uiuxProMax, d.uiuxProMax.disponible ? (d.uiuxProMax.comando || 'falta Python 3 para su buscador') : '', '/plugin marketplace add nextlevelbuilder/ui-ux-pro-max-skill; /plugin install ui-ux-pro-max@ui-ux-pro-max-skill (necesita Python 3)');
+    fila('Frontend-Design-Audit', d.designAudit, d.designAudit.skill, '/plugin marketplace add mistyhx/frontend-design-audit; /plugin install frontend-design-audit@frontend-design-audit');
+    fila('21st MCP', d.magic21st, '', 'npx @21st-dev/cli@latest init --client claude (necesita una clave de 21st.dev/mcp)');
+    io.out(`PRODUCT.md: ${d.product ? 'si' : 'no'}  DESIGN.md: ${d.design ? 'si' : 'no'}\n`);
     return 0;
   }
   const root = op.root ? path.resolve(op.root) : buscarRaiz(env.DEVTEAM_ROOT || process.cwd());

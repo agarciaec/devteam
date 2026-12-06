@@ -608,7 +608,8 @@ test('diseno: sin impeccable no anade nada al inicio y lo dice en la herramienta
   let out = '';
   const codigo = await main(['--root', root, 'diseno'], { out: (s) => { out += s; }, err: () => {} }, { CLAUDE_CONFIG_DIR: cfg });
   assert.equal(codigo, 0);
-  assert.match(out, /no instalado/);
+  assert.match(out, /^impeccable +no. Instalar/m);
+  assert.match(out, /^21st MCP +no./m);
 });
 
 test('diseno: encuentra el plugin activo por el registro, con PRODUCT.md y DESIGN.md', () => {
@@ -697,4 +698,53 @@ test('aviso al iniciar si context-mode es 1.x; nada con la 2.x', () => {
   assert.match(textoInicio(root, '/r/devteam.mjs', new Date(), { configDir: cfg }), /context-mode 1\.0\.169/);
   reg('2.2.4');
   assert.deepEqual(avisosPlugins({ configDir: cfg }), []);
+});
+
+// ---------------------------------------------------------------- herramientas de diseno
+
+import { buscarHerramientasDiseno, textoDiseno } from '../devteam.mjs';
+
+function pluginFalso(cfg, clave, version, rels) {
+  const [nombre, mk] = clave.split('@');
+  const dir = path.join(cfg, 'plugins', 'cache', mk, nombre, version);
+  for (const r of rels) {
+    const d = path.join(dir, ...r.split('/'));
+    fs.mkdirSync(path.join(d, 'scripts'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'SKILL.md'), `---\nname: ${nombre}\n---\n`);
+  }
+  return { [clave]: [{ scope: 'user', installPath: dir, version }] };
+}
+
+test('diseno: detecta las cinco herramientas y arma una sola linea de inicio', () => {
+  const root = proyecto({ '.devteam/context.md': '# Ficha\n', 'PRODUCT.md': '# P\n' });
+  const cfg = fs.mkdtempSync(path.join(os.tmpdir(), 'devteam-cfg-'));
+  const plugins = {
+    ...pluginFalso(cfg, 'frontend-design@claude-plugins-official', '1.1.1', ['skills/frontend-design']),
+    ...pluginFalso(cfg, 'ui-ux-pro-max@ui-ux-pro-max-skill', '2.15.0', ['.claude/skills/ui-ux-pro-max']),
+    ...pluginFalso(cfg, 'frontend-design-audit@frontend-design-audit', '1.0.0', ['.claude/skills/frontend-design-audit']),
+  };
+  fs.writeFileSync(path.join(cfg, 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins }));
+  fs.writeFileSync(path.join(root, '.mcp.json'), JSON.stringify({ mcpServers: { '21st': { url: 'https://21st.dev/api/mcp' } } }));
+  const d = buscarHerramientasDiseno(root, { configDir: cfg, python: 'python3' });
+  assert.equal(d.impeccable.disponible, false);
+  assert.equal(d.frontendDesign.version, '1.1.1');
+  assert.match(d.uiuxProMax.comando, /^python3 ".*ui-ux-pro-max\/scripts\/search\.py"$/);
+  assert.equal(d.designAudit.disponible, true);
+  assert.equal(d.magic21st.disponible, true);
+  const t = textoDiseno(d);
+  assert.match(t, /^Diseno: frontend-design \(plugin 1\.1\.1\)/);
+  assert.match(t, /UI\/UX Pro Max \(plugin 2\.15\.0\): python3/);
+  assert.match(t, /Frontend-Design-Audit/);
+  assert.match(t, /21st MCP configurado: solo lo llama la sesion principal/);
+  assert.match(t, /PRODUCT\.md: si, DESIGN\.md: no/);
+  assert.match(textoInicio(root, '/r/devteam.mjs', new Date(), { configDir: cfg, python: 'python3' }), /Diseno: frontend-design/);
+});
+
+test('diseno: UI/UX Pro Max sin Python lo dice en vez de dar un comando que falla', () => {
+  const cfg = fs.mkdtempSync(path.join(os.tmpdir(), 'devteam-cfg-'));
+  const plugins = pluginFalso(cfg, 'ui-ux-pro-max@ui-ux-pro-max-skill', '2.15.0', ['.claude/skills/ui-ux-pro-max']);
+  fs.writeFileSync(path.join(cfg, 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins }));
+  const d = buscarHerramientasDiseno(null, { configDir: cfg, python: '' });
+  assert.equal(d.uiuxProMax.comando, '');
+  assert.match(textoDiseno(d), /instalado pero sin Python 3/);
 });

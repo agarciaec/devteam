@@ -94,10 +94,13 @@ auditoria global: revisan el estado del proyecto, no un diff.
 - `frontend`: fugas, estados de carga y error, accesibilidad, tipado de respuestas
 - `ui-designer`: consistencia visual entre pantallas, componentes que hacen lo mismo con aspecto
   distinto, contraste, flujos con pasos de mas, estados vacios y de error sin disenar. Si el inicio
-  de sesion trae la linea "Diseno: impeccable disponible", pasasela: usara sus guias de `audit` y
-  `critique`. Antes, ejecuta tu el detector sobre la carpeta de la interfaz
-  (`<comando> detect --json <carpeta> > .devteam/audits/<fecha>/impeccable.json`) y dale la ruta: el
-  detector no gasta modelo y el agente parte de hallazgos ya medidos
+  de sesion trae la linea "Diseno: ...", pasasela. Con impeccable, ejecuta tu antes su detector sobre
+  la carpeta de la interfaz (`<comando> detect --json <carpeta> > .devteam/audits/<fecha>/impeccable.json`)
+  y dale la ruta: no gasta modelo y el agente parte de hallazgos ya medidos. Con Frontend-Design-Audit,
+  el agente evalua la usabilidad con sus 15 principios, sin su paso de implementar. Con las guias
+  `audit` y `critique` de impeccable cubre la calidad visual y tecnica, sin repetir hallazgos entre
+  ambas. En **modo economico**, solo el detector y una de las dos guias: la de usabilidad si el
+  encargo habla de quejas de uso, la de impeccable si no
 - `db-specialist`: modelos frente a migraciones, integridad, indices para las consultas reales
 - `qa-tester`: que partes no tienen pruebas, pruebas que no prueban nada, caminos de error sin cubrir
 - `qa-tester`, en una segunda invocacion dentro del mismo mensaje, para el **recorrido funcional**

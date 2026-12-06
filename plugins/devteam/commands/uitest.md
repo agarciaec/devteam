@@ -59,7 +59,7 @@ de la pagina; reservalo para explorar lo que el script no sabe como probar y par
 concreto. Si ya existen pruebas de extremo a extremo de una pantalla, ejecutalas en lugar de
 recorrerla de nuevo.
 
-Si el inicio de sesion trae la linea "Diseno: impeccable disponible", pasa tambien su detector sobre
+Si el inicio de sesion trae impeccable en la linea "Diseno: ...", pasa tambien su detector sobre
 la URL local de cada pantalla del alcance (`<comando> detect --json <url>`): contraste, texto
 diminuto, desbordes e imagenes rotas salen sin gastar modelo. Sus hallazgos entran en el informe como
 defectos visuales, separados de los funcionales.

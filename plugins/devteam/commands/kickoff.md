@@ -70,11 +70,15 @@ Convoca a `db-specialist` solo si hay un modelo de datos no trivial, y a `devops
 despliegue condiciona de verdad la eleccion. Si no, el `tech-lead` cubre ambos puntos en su
 propuesta: cada agente que no hace falta es una propuesta entera razonada por nada.
 
-**Si el proyecto tiene interfaz, comprueba si esta impeccable** (`node <ruta>/devteam.mjs diseno`, con la ruta de
-`ls -d ~/.claude/plugins/cache/devteam-local/devteam/*/scripts/devteam.mjs | sort -V | tail -1`: aqui
-todavia no hay inicio de sesion que la de). Si esta, pasa a `ui-designer` la ruta de sus guias y su comando:
-disenara las direcciones con su guia de trabajo nuevo y pasara el detector a cada prototipo. Si no
-esta, ofrece instalarlo una vez y sigue sin el si el usuario no quiere.
+**Si el proyecto tiene interfaz, comprueba que herramientas de diseno hay**: `node <ruta>/devteam.mjs diseno`,
+con la ruta de `ls -d ~/.claude/plugins/cache/devteam-local/devteam/*/scripts/devteam.mjs | sort -V | tail -1`.
+Aqui todavia no hay inicio de sesion que la de. Pasa a `ui-designer` las rutas y comandos de las que
+esten:
+- **UI/UX Pro Max**: fundamenta cada direccion con una busqueda distinta de su base.
+- **frontend-design**: la hace distintiva.
+- **impeccable**: la guia de trabajo nuevo y el detector sobre cada prototipo.
+
+Si no hay ninguna, ofrece instalarlas una vez y sigue sin ellas si el usuario no quiere.
 
 `tech-lead` y `ui-designer` ya corren en `sonnet` por defecto; no hace falta pasar el modelo. Solo en
 **modo maximo** convocalos con `model` `opus`.
@@ -128,7 +132,7 @@ pasan el contenido, como en cualquier otra tarea del equipo.
 7. **`CLAUDE.md`** con los comandos reales y las convenciones acordadas.
 8. **Con impeccable y un proyecto con interfaz**: `PRODUCT.md` en la raiz, con lo que se recogio en
    la Fase 1 (para quien es, que hace, restricciones), y `DESIGN.md` con los tokens y componentes de la
-   direccion elegida. Los dos se versionan, y la ficha apunta a ellos en lugar de copiarlos: asi las
+   direccion elegida (con UI/UX Pro Max, los tokens salen de su `--tokens css` o `dtcg`). Los dos se versionan, y la ficha apunta a ellos en lugar de copiarlos: asi las
    guias de impeccable y el equipo leen lo mismo. Anade al `.gitignore` las entradas de `.impeccable/`
    que indica su README (capturas, caches y configuracion local).
 

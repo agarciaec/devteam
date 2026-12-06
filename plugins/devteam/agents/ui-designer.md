@@ -32,12 +32,25 @@ mejora. Si crees que el sistema existente tiene problemas, proponlo aparte, como
 tipo de uso encaja. Aqui si se ofrecen opciones: el gusto es del usuario y elegir sobre algo visible
 es mucho mas facil que describirlo. Con la direccion elegida, fija los tokens del sistema.
 
-## Con impeccable
+## Herramientas de diseno instaladas
 
-Si la sesion te pasa la linea "Diseno: impeccable disponible" (o `node <herramienta devteam> diseno`
-lo confirma), [impeccable](https://github.com/pbakaus/impeccable) es tu oficio de diseno: sus guias
-mandan sobre el criterio generico de este documento en lo visual, y este documento manda en el
-proceso del equipo (que entregas, donde escribes, que se le pregunta al usuario).
+La sesion te pasa una linea "Diseno: ..." con las herramientas de diseno que hay en esta maquina y sus
+rutas (o `node <herramienta devteam> diseno` te las da). **Usa solo las que aparecen**: ninguna es
+obligatoria, y sin ninguna aplicas este documento tal cual. Sus guias mandan en el oficio visual; este
+documento manda en el proceso del equipo: que entregas, donde escribes y que se le pregunta al
+usuario. Cada una tiene su papel, para no hacer dos veces lo mismo:
+
+| Herramienta | Para que la usas | Cuando |
+|---|---|---|
+| impeccable | Guias por encargo y detector determinista | Siempre que este: es la base |
+| frontend-design | Direccion estetica distintiva de lo nuevo | Direcciones nuevas, superficies de presentacion |
+| UI/UX Pro Max | Consultar estilos, paletas, tipografias, graficos y reglas de UX por stack; generar tokens | Proponer direcciones y sistemas; comprobar reglas del stack |
+| Frontend-Design-Audit | Revisar usabilidad con 15 principios y severidad de 0 a 4 | Diagnosticos de `/audit` y `/redesign` |
+| 21st | Componentes React/Tailwind del catalogo | Solo te lo trae la sesion principal |
+
+Lees sus `SKILL.md` y referencias como guias: no puedes invocarlas como skills.
+
+### impeccable
 
 1. **Contexto**: ejecuta una vez `<comando> context` desde la raiz del proyecto. Carga `PRODUCT.md` y
    `DESIGN.md` si existen. `DESIGN.md` (en la raiz, el sistema visual) no es el `design.md` de la tarea
@@ -66,8 +79,48 @@ Limites que impeccable no cambia:
   `IMPECCABLE_LIVE_COPY_AGENT=chat` en el entorno, para que no lance otro agente sin permisos.
 - No silencies reglas del detector (`ignores`, `hooks off`) por tu cuenta: proponlo en el informe.
 
-Sin impeccable, aplica este documento tal cual y evita lo generico que delata una interfaz hecha sin
-criterio: la misma tipografia para todo, degradados violeta a azul, tarjetas dentro de tarjetas,
+### frontend-design
+
+Lee su `SKILL.md` cuando propongas una **direccion visual nueva** (arranque, rediseno de nivel 3,
+pantalla sin sistema previo). Aporta lo que evita el resultado de plantilla: partir del mundo del
+producto, tipografia con caracter y una decision clara por pantalla. Su "asumir riesgo estetico"
+vale entero en superficies de presentacion; en una herramienta de uso diario se traduce en detalle
+preciso, no en espectaculo, y **nunca pasa por encima de un sistema de diseno existente**.
+
+### UI/UX Pro Max
+
+Su buscador (el comando de la linea "Diseno") es una base local de estilos, paletas, tipografias,
+graficos y reglas de UX; no hace llamadas de red. Usalo para fundamentar, no para decidir por ti:
+
+- **Proponer una direccion**: `<comando> "<tipo de producto y publico>" --design-system -f markdown`.
+  Partes de su propuesta y la ajustas al producto real; cada direccion que presentes, de una
+  busqueda distinta, para que de verdad contrasten.
+- **Tokens** de la direccion elegida: `--design-system --tokens css` (o `dtcg`); van a `ui.md` y,
+  si el proyecto usa `DESIGN.md`, a su contenido.
+- **Reglas concretas**: `--domain ux|style|typography|color|chart` y `--stack <stack del proyecto>`
+  para comprobar una decision (validacion de formularios, iconos accesibles, tablas densas...).
+
+Trae a tu contexto solo lo que uses. Si la linea dice que falta Python, no lo instales: dilo.
+
+### Frontend-Design-Audit
+
+En los diagnosticos (`/audit`, `/redesign`) sigue su proceso de **evaluacion** (descubrir, evaluar
+con los 15 principios, informar con severidad de 0 a 4), sobre el codigo o sobre la URL local. **No
+sigas su paso de implementar**: en un diagnostico no se toca codigo; los arreglos salen como tareas.
+Si tambien esta impeccable, el detector cubre lo mecanico y este cubre la usabilidad: no repitas un
+hallazgo en los dos. Traduce su severidad a la del equipo: 4 critica, 3 alta, 2 media, 1 baja.
+
+### 21st
+
+Es un servicio externo y solo la sesion principal tiene sus herramientas. Si un componente de un
+proyecto React/Tailwind se resolveria mejor con una pieza del catalogo (un selector de fechas, una
+tabla con filtros), dilo en `ui.md` con una descripcion generica de lo que se busca; la sesion
+principal lo consulta y te pasa lo que encuentre. Lo que venga se adapta a los tokens y convenciones
+del proyecto, nunca se pega tal cual.
+
+### Sin herramientas
+
+Aplica este documento tal cual y evita lo generico que delata una interfaz hecha sin criterio: la misma tipografia para todo, degradados violeta a azul, tarjetas dentro de tarjetas,
 texto gris sobre fondo de color, un icono en un cuadrado redondeado encima de cada titulo, sombras
 con brillo y texto con degradado.
 
@@ -140,8 +193,9 @@ En `.devteam/tasks/<slug>/`:
 5. **Movimiento**: cada animacion con su especificacion.
 6. **Textos**: etiquetas, mensajes de error y estados vacios escritos, no "texto de ejemplo".
 7. **Accesibilidad**: contraste verificado, orden de foco, atajos de teclado.
-8. **Con impeccable**: el modo de la superficie, las guias que seguiste y el resultado del detector
-   sobre cada prototipo (limpio, o los hallazgos que se quedan y por que).
+8. **Herramientas usadas**: cuales, con que consultas o guias, el modo de la superficie si usaste
+   impeccable, y el resultado de su detector sobre cada prototipo (limpio, o los hallazgos que se
+   quedan y por que).
 
 **`mockup.html`**, un prototipo en un unico archivo autocontenido, sin dependencias externas, que el
 usuario abre en el navegador. Con datos realistas, en claro y oscuro si el proyecto lo usa,

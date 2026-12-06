@@ -495,7 +495,7 @@ claude plugin marketplace add /opt/devteam
 |---|---|---|
 | `tech-lead` | sonnet (opus en maximo o completo) | Arquitectura, eleccion de stack y contrato de API |
 | `backend` | sonnet | Lado servidor en cualquier lenguaje y framework |
-| `ui-designer` | sonnet (opus en maximo) | Experiencia y diseno visual: flujos, sistema de diseno, animacion, prototipo navegable; usa impeccable si esta instalado |
+| `ui-designer` | sonnet (opus en maximo) | Experiencia y diseno visual: flujos, sistema de diseno, animacion, prototipo navegable; usa las herramientas de diseno instaladas (impeccable, frontend-design, UI/UX Pro Max, Frontend-Design-Audit) |
 | `frontend` | sonnet | Interfaz en cualquier framework, o sin ninguno |
 | `db-specialist` | sonnet | Modelado, migraciones, consultas e indices |
 | `qa-tester` | sonnet | Pruebas automaticas, y recorrido de la aplicacion en marcha en un navegador como un usuario |
@@ -698,7 +698,44 @@ El repositorio del plugin tiene su propio `pre-commit` (`.githooks/`): no deja c
 un plugin sin subir su version, ni un README que no cuadre con los comandos, ni la herramienta con
 sus pruebas en rojo. Se activa una vez por clon con `git config core.hooksPath .githooks`.
 
-## Diseno con impeccable
+## Herramientas de diseno
+
+devteam no trae herramientas de diseno propias ni las instala: **detecta las que haya y las usa**.
+Ninguna es obligatoria, y sin ellas el equipo trabaja como siempre. `node <ruta>/devteam.mjs diseno`
+dice cuales ve y como instalar las que faltan.
+
+| Herramienta | Que aporta | Donde la usa devteam | Instalacion (una vez, para todos los proyectos) |
+|---|---|---|---|
+| [impeccable](https://github.com/pbakaus/impeccable) | Guias por encargo y detector determinista de defectos visuales | Todo el trabajo de interfaz: es la base | `/plugin marketplace add pbakaus/impeccable` y `/plugin install impeccable@impeccable` |
+| [frontend-design](https://github.com/anthropics/claude-plugins-official) (Anthropic) | Direccion estetica distintiva, lejos de lo que parece plantilla | Direcciones nuevas en `/kickoff` y en el nivel 3 de `/redesign` | `/plugin install frontend-design@claude-plugins-official` |
+| [UI/UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | Base local de estilos, paletas, tipografias, graficos y reglas de UX por stack; genera tokens | Fundamentar direcciones y sistemas; dudas concretas del stack en `frontend` | `/plugin marketplace add nextlevelbuilder/ui-ux-pro-max-skill` y `/plugin install ui-ux-pro-max@ui-ux-pro-max-skill`. Necesita Python 3 |
+| [Frontend-Design-Audit](https://github.com/mistyhx/frontend-design-audit) | Revision de usabilidad con 15 principios y severidad de 0 a 4, sobre codigo o URL | Diagnosticos de `/audit` y `/redesign` | `/plugin marketplace add mistyhx/frontend-design-audit` y `/plugin install frontend-design-audit@frontend-design-audit` |
+| [21st](https://21st.dev/mcp) (antes Magic) | Catalogo de componentes React/Tailwind y generacion con IA (servicio externo) | La sesion principal, en `/feature` y `/redesign`, para proyectos React/Tailwind | `npx @21st-dev/cli@latest init --client claude`, con una clave de API de 21st.dev |
+
+Cuando hay alguna, **el inicio de sesion** anade una linea "Diseno: ..." con sus rutas y comandos. La
+sesion se la pasa a `ui-designer`, `frontend` e `implementer` en las tareas con pantallas. Los agentes
+leen sus guias como documentos: no pueden invocarlas como skills.
+
+Cada una tiene su papel, para no hacer dos veces lo mismo. En los diagnosticos, el detector de
+impeccable cubre lo mecanico, Frontend-Design-Audit la usabilidad y las guias de impeccable la
+calidad visual. Las severidades se traducen a las del equipo: P0 y 4 son `critica`, P1 y 3 `alta`,
+P2 y 2 `media`, P3 y 1 `baja`. En modo economico, solo el detector y una guia.
+
+Cuidados:
+
+- **De Frontend-Design-Audit solo se usa la evaluacion.** Su paso de implementar los arreglos no
+  entra en `/audit` ni en `/redesign`, que no tocan codigo: los arreglos salen como tareas.
+- **frontend-design no pasa por encima de un sistema existente.** Su "riesgo estetico" vale para
+  presentaciones y direcciones nuevas; en una herramienta de uso diario se traduce en precision.
+- **UI/UX Pro Max necesita Python 3** (en Windows no viene instalado). Si falta, devteam lo dice y no usa
+  su buscador; los agentes no instalan Python por su cuenta.
+- **21st es un servicio externo.** Sus herramientas solo las tiene la sesion principal. Se le mandan
+  descripciones genericas, nunca codigo, datos, nombres de clientes ni capturas. Busca antes de
+  generar, porque generar gasta creditos de tu cuenta. Pide confirmacion con el precio antes de
+  obtener un componente de pago. No se usa en `/sprint`. Lo que llega se adapta a las convenciones
+  del proyecto y su origen y licencia quedan en el `log.md` de la tarea.
+
+### impeccable en detalle
 
 [impeccable](https://github.com/pbakaus/impeccable) (Paul Bakaus, Apache 2.0) da a un agente
 vocabulario y guias de diseno (`critique`, `audit`, `polish`, `bolder`, `quieter`, `layout`,
@@ -706,18 +743,8 @@ vocabulario y guias de diseno (`critique`, `audit`, `polish`, `bolder`, `quieter
 interfaces hechas por IA y los fallos mecanicos: contraste, texto diminuto, desbordes, imagenes rotas,
 deriva del sistema de diseno. El detector no usa modelo ni clave de API.
 
-devteam no lo incluye ni lo instala: **lo detecta y lo usa si esta**. Para instalarlo una vez, para
-todos los proyectos:
-
-```
-/plugin marketplace add pbakaus/impeccable
-/plugin install impeccable@impeccable
-```
-
-O por proyecto, con `npx impeccable install` desde su raiz. Para comprobar que devteam lo ve:
-`node <ruta>/devteam.mjs diseno`.
-
-Con impeccable instalado:
+Tambien se puede instalar por proyecto, con `npx impeccable install` desde su raiz. Con impeccable
+instalado:
 
 - **El inicio de sesion** anade una linea con la ruta de sus guias, su detector y si existen
   `PRODUCT.md` y `DESIGN.md`. La sesion se la pasa a `ui-designer`, `frontend` e `implementer` en las

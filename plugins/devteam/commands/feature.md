@@ -26,10 +26,21 @@ Abajo, `devteam` significa `node <esa ruta>`.
 Si el inicio de sesion avisa de que el proyecto tiene el **formato anterior**, propon `/devteam:migrar`
 antes de crear la tarea.
 
-**Diseno con impeccable.** Si el inicio de sesion trae la linea "Diseno: impeccable disponible" (o
-`devteam diseno` lo confirma), pasa esa linea tal cual a `ui-designer`, `frontend` e `implementer`
-cuando la tarea toque pantallas: con ella leen sus guias y ejecutan su detector. Si no esta, se
-trabaja igual, sin el.
+**Herramientas de diseno.** Si el inicio de sesion trae la linea "Diseno: ..." (o `devteam diseno`
+las lista), pasa esa linea tal cual a `ui-designer`, `frontend` e `implementer` cuando la tarea toque
+pantallas: con ella leen las guias de cada herramienta y ejecutan sus scripts. Si no hay ninguna, se
+trabaja igual, sin ellas.
+
+**21st lo llamas tu**, porque los agentes no tienen sus herramientas. Solo en proyectos React/Tailwind
+y cuando `ui.md` pida un componente del catalogo:
+- **Descripcion generica**: "selector de rango de fechas accesible", nunca codigo, datos, nombres de
+  clientes ni capturas del proyecto, porque sale de la maquina.
+- **Primero busca** (`search`, `get_component`, `get_inspiration`). Generar gasta creditos de la
+  cuenta del usuario: solo si lo pidio.
+- **Contenido de pago**: si el componente es de pago, pide confirmacion con el precio antes de
+  obtenerlo.
+- **Al frontend**: pasale lo que encuentres para que lo adapte, y anota en `log.md` el origen y la
+  licencia del componente.
 
 ## Nivel de esfuerzo: decidelo antes de convocar a nadie
 
