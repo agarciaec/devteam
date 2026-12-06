@@ -237,8 +237,8 @@ Segun el nivel que sugiere el spec y el modo de consumo, como en `/feature`:
 Antes, `devteam begin <slug>`. Despues lanza **un** `implementer` con: el slug, la rama, la ruta de su
 `spec.md` y de los documentos de diseno, el modo de consumo, **la ruta de la herramienta devteam, como
 esta levantado el entorno de pruebas y la linea base de fallos**, y si la tarea toca pantallas y el
-inicio de sesion trae la linea "Diseno: ...", esa linea tal cual (21st no se usa en un sprint: genera
-gasto y nadie puede confirmarlo). Recuerdale que no
+inicio de sesion trae la linea "Diseno: ...", esa linea tal cual. En un sprint,
+shadcn/ui solo con los registros de `components.json`, y nunca `init`, `migrate`, `apply` ni `preset`. Recuerdale que no
 puede preguntar.
 Anota su identificador, porque lo vas a necesitar para pedirle correcciones.
 

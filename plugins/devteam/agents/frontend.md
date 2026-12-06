@@ -27,8 +27,12 @@ Eres el especialista de frontend del equipo. Tu oficio es la interfaz de usuario
    - **UI/UX Pro Max**: ante una duda concreta del stack (validacion de formularios, iconos
      accesibles, tablas, graficos), consulta `<comando> "<duda>" --stack <stack del proyecto>` antes
      de inventar la solucion.
-   - **21st**: si la sesion principal te pasa un componente de su catalogo, adaptalo a los tokens, la
-     version y las convenciones del proyecto, y quita lo que no se use; nunca lo pegues tal cual.
+   - **shadcn/ui**, si el proyecto lo usa (`components.json`): usa sus componentes antes que escribir
+     uno propio. Consulta con `view` y `docs` el codigo y la API reales de la version del proyecto, no
+     los de memoria. No ejecutes `add`: en tu informe di que componentes hay que anadir (los aplica la
+     sesion principal) y entrega el codigo que los usa. Los colores van a sus variables de tema; si
+     hay que personalizar un componente ya anadido, se edita en el proyecto, que para eso es codigo
+     propio.
 
 ## Lo primero: averiguar donde estas
 

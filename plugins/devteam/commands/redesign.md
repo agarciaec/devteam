@@ -102,9 +102,10 @@ prototipos: son correcciones que se describen y se ven al implementarlas.
 
 Para los prototipos, `ui-designer` usa las herramientas que haya. UI/UX Pro Max fundamenta cada
 direccion, en el nivel 3 con una busqueda distinta por direccion para que contrasten. frontend-design
-solo entra en el nivel 3, porque en el 2 se conserva la identidad. Si el proyecto es React/Tailwind
-y hay 21st, la sesion principal puede buscar en su catalogo referencias de componentes, con
-descripciones genericas.
+solo entra en el nivel 3, porque en el 2 se conserva la identidad. Si el proyecto ya usa shadcn/ui,
+la direccion se expresa en sus variables de tema y sus componentes. Si es React con Tailwind y no lo
+usa, en los niveles 2 y 3 se puede proponer adoptarlo como base de componentes; es una decision del
+usuario que se registra en `decisions.md`.
 
 `ui-designer` ya corre en `sonnet` por defecto; en **modo maximo**, convocalo con `model` `opus`.
 

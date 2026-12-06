@@ -710,7 +710,7 @@ dice cuales ve y como instalar las que faltan.
 | [frontend-design](https://github.com/anthropics/claude-plugins-official) (Anthropic) | Direccion estetica distintiva, lejos de lo que parece plantilla | Direcciones nuevas en `/kickoff` y en el nivel 3 de `/redesign` | `/plugin install frontend-design@claude-plugins-official` |
 | [UI/UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | Base local de estilos, paletas, tipografias, graficos y reglas de UX por stack; genera tokens | Fundamentar direcciones y sistemas; dudas concretas del stack en `frontend` | `/plugin marketplace add nextlevelbuilder/ui-ux-pro-max-skill` y `/plugin install ui-ux-pro-max@ui-ux-pro-max-skill`. Necesita Python 3 |
 | [Frontend-Design-Audit](https://github.com/mistyhx/frontend-design-audit) | Revision de usabilidad con 15 principios y severidad de 0 a 4, sobre codigo o URL | Diagnosticos de `/audit` y `/redesign` | `/plugin marketplace add mistyhx/frontend-design-audit` y `/plugin install frontend-design-audit@frontend-design-audit` |
-| [21st](https://21st.dev/mcp) (antes Magic) | Catalogo de componentes React/Tailwind y generacion con IA (servicio externo) | La sesion principal, en `/feature` y `/redesign`, para proyectos React/Tailwind | `npx @21st-dev/cli@latest init --client claude`, con una clave de API de 21st.dev |
+| [shadcn/ui](https://ui.shadcn.com) | Componentes React/Tailwind accesibles que se copian al proyecto como codigo propio; CLI para buscarlos, leer su codigo y documentacion, y anadirlos | Solo en proyectos que ya lo usan (`components.json`); adoptarlo se propone en `/kickoff` o `/redesign` | No se instala en Claude: es del proyecto (`npx shadcn@latest init`). MCP opcional: `npx shadcn@latest mcp init --client claude`. Gratis, MIT, sin clave de API |
 
 Cuando hay alguna, **el inicio de sesion** anade una linea "Diseno: ..." con sus rutas y comandos. La
 sesion se la pasa a `ui-designer`, `frontend` e `implementer` en las tareas con pantallas. Los agentes
@@ -729,11 +729,14 @@ Cuidados:
   presentaciones y direcciones nuevas; en una herramienta de uso diario se traduce en precision.
 - **UI/UX Pro Max necesita Python 3** (en Windows no viene instalado). Si falta, devteam lo dice y no usa
   su buscador; los agentes no instalan Python por su cuenta.
-- **21st es un servicio externo.** Sus herramientas solo las tiene la sesion principal. Se le mandan
-  descripciones genericas, nunca codigo, datos, nombres de clientes ni capturas. Busca antes de
-  generar, porque generar gasta creditos de tu cuenta. Pide confirmacion con el precio antes de
-  obtener un componente de pago. No se usa en `/sprint`. Lo que llega se adapta a las convenciones
-  del proyecto y su origen y licencia quedan en el `log.md` de la tarea.
+- **shadcn/ui es una decision del proyecto, no del equipo.** Solo cuenta si existe `components.json`;
+  adoptarlo en un proyecto que no lo usa lo decide el usuario en `/kickoff` o `/redesign` (niveles 2
+  y 3) y queda en `decisions.md`. Cualquier agente consulta (`search`, `view`, `docs`, `info --json`)
+  con el ejecutor del proyecto (npx, pnpm dlx o bunx). `add` lo ejecuta la sesion principal, o el
+  `implementer` en `/sprint`, siempre tras `--dry-run` para no pisar un componente personalizado, y
+  solo de los registros declarados en `components.json`; otro registro o una URL necesitan
+  confirmacion. `init`, `migrate`, `apply` y `preset` nunca sin el usuario. Los colores van a sus
+  variables de tema.
 
 ### impeccable en detalle
 

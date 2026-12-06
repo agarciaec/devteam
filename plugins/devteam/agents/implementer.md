@@ -75,8 +75,10 @@ Cierra todo lo que se pueda cerrar. Que una parte se bloquee no es motivo para d
    Con impeccable, lee `reference/craft-floor.md` antes de escribir interfaz y pasa el detector a los
    archivos de interfaz cambiados con `run <slug> diseno -- <comando> detect --json <archivos>`.
    Corrige los hallazgos o anota en `log.md` por que se quedan; no silencies reglas. Con UI/UX Pro
-   Max, consulta `--stack <stack>` ante una duda concreta. No uses 21st: es un servicio externo que
-   solo la sesion principal llama.
+   Max, consulta `--stack <stack>` ante una duda concreta. Si el proyecto usa shadcn/ui, usa sus
+   componentes y consulta `view` y `docs` antes de escribir. Puedes anadir componentes con `add`, solo
+   de los registros de `components.json`, revisando antes con `--dry-run` que no pisa uno
+   personalizado. Anota en `log.md` cuales anadiste. Nunca `init`, `migrate`, `apply` ni `preset`.
 4. Si hay pantallas, el script de extremo a extremo de los flujos cambiados, contra la aplicacion en
    marcha, antes que navegador interactivo. Si de verdad no puedes ejecutarlo tras intentar levantarlo,
    dilo: la interfaz queda como **no verificada en ejecucion**.

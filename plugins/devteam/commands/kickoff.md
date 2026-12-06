@@ -80,6 +80,12 @@ esten:
 
 Si no hay ninguna, ofrece instalarlas una vez y sigue sin ellas si el usuario no quiere.
 
+Si el stack propuesto es React con Tailwind, `tech-lead` valora **shadcn/ui** como base de
+componentes. Sus componentes se copian al proyecto como codigo propio, sin dependencia de una
+libreria cerrada. Si el usuario lo elige, en la Fase 4 se inicia con `npx shadcn@latest init`, y los
+tokens de la direccion elegida van a sus variables de tema. Su MCP es opcional
+(`npx shadcn@latest mcp init --client claude`): la CLI ya basta para los agentes.
+
 `tech-lead` y `ui-designer` ya corren en `sonnet` por defecto; no hace falta pasar el modelo. Solo en
 **modo maximo** convocalos con `model` `opus`.
 

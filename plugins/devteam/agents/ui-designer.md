@@ -46,7 +46,7 @@ usuario. Cada una tiene su papel, para no hacer dos veces lo mismo:
 | frontend-design | Direccion estetica distintiva de lo nuevo | Direcciones nuevas, superficies de presentacion |
 | UI/UX Pro Max | Consultar estilos, paletas, tipografias, graficos y reglas de UX por stack; generar tokens | Proponer direcciones y sistemas; comprobar reglas del stack |
 | Frontend-Design-Audit | Revisar usabilidad con 15 principios y severidad de 0 a 4 | Diagnosticos de `/audit` y `/redesign` |
-| 21st | Componentes React/Tailwind del catalogo | Solo te lo trae la sesion principal |
+| shadcn/ui | Componentes React/Tailwind que quedan como codigo del proyecto | Solo si el proyecto ya lo usa (`components.json`) |
 
 Lees sus `SKILL.md` y referencias como guias: no puedes invocarlas como skills.
 
@@ -110,13 +110,18 @@ sigas su paso de implementar**: en un diagnostico no se toca codigo; los arreglo
 Si tambien esta impeccable, el detector cubre lo mecanico y este cubre la usabilidad: no repitas un
 hallazgo en los dos. Traduce su severidad a la del equipo: 4 critica, 3 alta, 2 media, 1 baja.
 
-### 21st
+### shadcn/ui
 
-Es un servicio externo y solo la sesion principal tiene sus herramientas. Si un componente de un
-proyecto React/Tailwind se resolveria mejor con una pieza del catalogo (un selector de fechas, una
-tabla con filtros), dilo en `ui.md` con una descripcion generica de lo que se busca; la sesion
-principal lo consulta y te pasa lo que encuentre. Lo que venga se adapta a los tokens y convenciones
-del proyecto, nunca se pega tal cual.
+Solo si el proyecto ya lo usa (tiene `components.json`; la linea "Diseno" lo dice). Entonces sus
+componentes son la libreria del proyecto: disena con ellos antes que inventar uno propio. Consulta
+con su CLI, que solo lee: `search` para ver que hay, `view` y `docs` para un componente concreto,
+`info --json` para la configuracion del proyecto (estilo, base, alias). En `ui.md` nombra el
+componente de shadcn que usa cada pieza y sus variantes. Los colores y radios del sistema van a sus
+variables CSS de tema, no componente por componente. Si guarda su guia (`SKILL.md` en la linea
+"Diseno"), leela antes.
+
+Proponer shadcn/ui a un proyecto que no lo usa es una decision de stack: solo en `/kickoff` o en un
+rediseno de nivel 2 o 3 de un proyecto React con Tailwind, y la decide el usuario.
 
 ### Sin herramientas
 

@@ -31,16 +31,16 @@ las lista), pasa esa linea tal cual a `ui-designer`, `frontend` e `implementer` 
 pantallas: con ella leen las guias de cada herramienta y ejecutan sus scripts. Si no hay ninguna, se
 trabaja igual, sin ellas.
 
-**21st lo llamas tu**, porque los agentes no tienen sus herramientas. Solo en proyectos React/Tailwind
-y cuando `ui.md` pida un componente del catalogo:
-- **Descripcion generica**: "selector de rango de fechas accesible", nunca codigo, datos, nombres de
-  clientes ni capturas del proyecto, porque sale de la maquina.
-- **Primero busca** (`search`, `get_component`, `get_inspiration`). Generar gasta creditos de la
-  cuenta del usuario: solo si lo pidio.
-- **Contenido de pago**: si el componente es de pago, pide confirmacion con el precio antes de
-  obtenerlo.
-- **Al frontend**: pasale lo que encuentres para que lo adapte, y anota en `log.md` el origen y la
-  licencia del componente.
+**shadcn/ui, si el proyecto lo usa** (`components.json`):
+- **Consultas, cualquier agente:** `search`, `view`, `docs`, `info --json` y `add --dry-run`
+  solo leen.
+- **`add`, lo ejecutas tu al aplicar el trabajo de `frontend`:** escribe componentes en el
+  proyecto y puede instalar dependencias. Revisa antes con `add <componente> --dry-run` o `--diff`
+  que no pisa un componente ya personalizado.
+- **Solo registros declarados:** se anaden componentes de los registros de `components.json`.
+  Codigo de otro registro o de una URL es de un tercero: pide confirmacion al usuario antes.
+- **Nada que cambie el proyecto entero sin el usuario:** `init`, `migrate`, `apply` y `preset`
+  cambian su configuracion completa.
 
 ## Nivel de esfuerzo: decidelo antes de convocar a nadie
 

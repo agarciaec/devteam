@@ -862,7 +862,7 @@ export async function ejecutar(root, slug, etiqueta, comando, io) {
 //   frontend-design       direccion estetica de lo nuevo (Anthropic, claude-plugins-official)
 //   ui-ux-pro-max         base consultable de estilos, paletas, tipografias y reglas UX; necesita Python 3
 //   frontend-design-audit auditoria de usabilidad con 15 principios y severidad 0-4 (mistyhx)
-//   21st                  catalogo y generacion de componentes React/Tailwind (servidor MCP externo)
+//   shadcn/ui             componentes React/Tailwind como codigo propio, si el proyecto lo usa (components.json)
 
 function compararVersion(a, b) {
   return String(a).localeCompare(String(b), undefined, { numeric: true });
@@ -918,19 +918,21 @@ function buscarPython(op) {
   return '';
 }
 
-// 21st: servidor MCP remoto. Basta con saber si esta configurado (usuario, proyecto o plugin).
-function buscar21st(root, op) {
-  const configDir = configDe(op);
-  // Sin CLAUDE_CONFIG_DIR, ~/.claude.json esta junto a ~/.claude; con el, dentro.
-  const archivos = [path.join(path.dirname(configDir), '.claude.json'), path.join(configDir, '.claude.json')];
-  if (root) archivos.push(path.join(root, '.mcp.json'));
-  for (const a of [...new Set(archivos)]) {
-    try { if (/21st\.dev\/api\/mcp|@21st-dev\/(magic|cli)/.test(fs.readFileSync(a, 'utf8'))) return { disponible: true, origen: 'mcp' }; } catch { /* no existe */ }
-  }
-  for (const clave of Object.keys(op.registro || registroPlugins(configDir))) {
-    if (/^(21st|magic|magic-mcp)@/.test(clave)) return { disponible: true, origen: 'plugin' };
-  }
-  return { disponible: false };
+// shadcn/ui: no es una herramienta de la maquina sino una decision del proyecto. Se usa cuando el
+// proyecto tiene components.json; su CLI (search, view, docs, info, add --dry-run) sirve a cualquier
+// agente sin MCP. El MCP del proyecto (.mcp.json), si esta, es una comodidad de la sesion principal.
+export function buscarShadcn(root, op = {}) {
+  if (!root || !fs.existsSync(path.join(root, 'components.json'))) return { disponible: false };
+  const hay = (f) => fs.existsSync(path.join(root, f));
+  let pm = '';
+  try { pm = String(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).packageManager || ''); } catch { /* sin package.json */ }
+  const runner = /^pnpm/.test(pm) || hay('pnpm-lock.yaml') ? 'pnpm dlx shadcn@latest'
+    : /^bun/.test(pm) || hay('bun.lock') || hay('bun.lockb') ? 'bunx --bun shadcn@latest'
+    : 'npx shadcn@latest';
+  let mcp = false;
+  try { mcp = /shadcn/.test(fs.readFileSync(path.join(root, '.mcp.json'), 'utf8')); } catch { /* sin .mcp.json */ }
+  const skill = [path.join(root, '.claude', 'skills', 'shadcn'), path.join(configDe(op), 'skills', 'shadcn')].find((d) => fs.existsSync(path.join(d, 'SKILL.md'))) || '';
+  return { disponible: true, origen: 'proyecto', runner, mcp, skill };
 }
 
 export function buscarHerramientasDiseno(root, op = {}) {
@@ -946,8 +948,8 @@ export function buscarHerramientasDiseno(root, op = {}) {
     const python = buscarPython(op);
     Object.assign(r.uiuxProMax, { python, comando: python ? `${python} "${barras(path.join(r.uiuxProMax.skill, 'scripts', 'search.py'))}"` : '' });
   }
-  r.magic21st = buscar21st(root, o);
-  r.alguna = HERRAMIENTAS.some((h) => r[h.id].disponible) || r.magic21st.disponible;
+  r.shadcn = buscarShadcn(root, o);
+  r.alguna = HERRAMIENTAS.some((h) => r[h.id].disponible) || r.shadcn.disponible;
   return r;
 }
 
@@ -982,7 +984,7 @@ export function textoDiseno(d) {
   if (d.frontendDesign.disponible) p.push(`frontend-design (${ver(d.frontendDesign)}): ${barras(path.join(d.frontendDesign.skill, 'SKILL.md'))}`);
   if (d.uiuxProMax.disponible) p.push(d.uiuxProMax.comando ? `UI/UX Pro Max (${ver(d.uiuxProMax)}): ${d.uiuxProMax.comando} "<consulta>" [--design-system | --domain ux|style|typography|color|chart | --stack <stack>]` : `UI/UX Pro Max instalado pero sin Python 3: su buscador no se puede usar`);
   if (d.designAudit.disponible) p.push(`Frontend-Design-Audit (${ver(d.designAudit)}): ${barras(path.join(d.designAudit.skill, 'SKILL.md'))}`);
-  if (d.magic21st.disponible) p.push('21st MCP configurado: solo lo llama la sesion principal, con descripciones genericas');
+  if (d.shadcn.disponible) p.push(`shadcn/ui en el proyecto (components.json): ${d.shadcn.runner} search|view|docs|info --json|add --dry-run, solo registros de components.json${d.shadcn.skill ? `, guia ${barras(path.join(d.shadcn.skill, 'SKILL.md'))}` : ''}`);
   return `Diseno: ${p.join('; ')}. PRODUCT.md: ${d.product ? 'si' : 'no'}, DESIGN.md: ${d.design ? 'si' : 'no'}. Pasa esta linea a ui-designer, frontend e implementer cuando la tarea toque pantallas.`;
 }
 
@@ -1341,7 +1343,7 @@ const AYUDA = `devteam <subcomando>
   lint [--json]                    limites de la ficha y coherencia de .devteam/
   migrate [--apply] [--json]       convierte el formato anterior (sin --apply solo simula)
   diseno [--json]                  herramientas de diseno instaladas (impeccable, frontend-design, UI/UX Pro Max,
-                                   Frontend-Design-Audit, 21st), PRODUCT.md y DESIGN.md
+                                   Frontend-Design-Audit, shadcn/ui en el proyecto), PRODUCT.md y DESIGN.md
   hook session-start               uso interno de los hooks
 Opcion comun: --root <dir> (por defecto, el directorio con .devteam/ mas cercano).`;
 
@@ -1360,7 +1362,7 @@ export async function main(argv, io = { out: (s) => process.stdout.write(s), err
     fila('frontend-design', d.frontendDesign, d.frontendDesign.skill, '/plugin install frontend-design@claude-plugins-official');
     fila('UI/UX Pro Max', d.uiuxProMax, d.uiuxProMax.disponible ? (d.uiuxProMax.comando || 'falta Python 3 para su buscador') : '', '/plugin marketplace add nextlevelbuilder/ui-ux-pro-max-skill; /plugin install ui-ux-pro-max@ui-ux-pro-max-skill (necesita Python 3)');
     fila('Frontend-Design-Audit', d.designAudit, d.designAudit.skill, '/plugin marketplace add mistyhx/frontend-design-audit; /plugin install frontend-design-audit@frontend-design-audit');
-    fila('21st MCP', d.magic21st, '', 'npx @21st-dev/cli@latest init --client claude (necesita una clave de 21st.dev/mcp)');
+    fila('shadcn/ui', d.shadcn, d.shadcn.disponible ? `${d.shadcn.runner}${d.shadcn.mcp ? '; MCP en .mcp.json' : ''}` : '', 'es una decision del proyecto (React con Tailwind): se propone en /kickoff o /redesign y se inicia con npx shadcn@latest init; su MCP, opcional, con npx shadcn@latest mcp init --client claude');
     io.out(`PRODUCT.md: ${d.product ? 'si' : 'no'}  DESIGN.md: ${d.design ? 'si' : 'no'}\n`);
     return 0;
   }
