@@ -33,7 +33,9 @@ Examina el proyecto y averigua:
   cache, contenedores, el servidor y el frontend en marcha para las de extremo a extremo— y como se
   levanta todo. Mira la composicion de contenedores, el `Makefile`, los scripts del manifiesto, la
   configuracion de Playwright o Cypress y el README. Que el equipo sepa levantarlo es lo que evita que
-  las pruebas se salten con "no habia nada arriba".
+  las pruebas se salten con "no habia nada arriba". Mira tambien como arranca en el despliegue
+  (imagen, entrypoint, migraciones, planificador, trabajadores, tareas programadas): es lo que
+  comprueba la prueba de arranque.
 - **Convenciones**: estilo de nombres, patron de organizacion, linters configurados. Deducelas de varios archivos, no de uno.
 - **Control de versiones**: si hay `.git`. Si no lo hay, es importante: los cambios no seran reversibles.
 - **Dominio**: que hace el sistema y si maneja datos sensibles como historias clinicas, facturacion o contabilidad.
@@ -102,7 +104,13 @@ datos_sensibles: no                # si | no
 levantado: los servicios de los que depende (base de datos, cola, cache), el comando para levantarlos
 y para bajarlos, como saber que estan sanos, como arrancar la aplicacion y el frontend, y con que
 datos de prueba: **que base de datos es la de pruebas, de donde sale su dump (ruta) y como se
-restaura.** Si el proyecto no necesita nada externo, dilo. No lo levantes ahora: escribe lo que
+restaura.** El entorno compartido se reutiliza entre pruebas, tareas y sesiones: anota su nombre de
+proyecto fijo (`compose -p`, que comparten los worktrees), la plantilla con el dump restaurado una
+vez, y el comando que **clona** de ella la copia de cada tarea (en PostgreSQL `createdb -T`). Y la
+**prueba de arranque**: como se construye y arranca la pila completa como en el despliegue, con sus
+procesos en segundo plano, sobre una copia; que hay que apagar para que no actue fuera (correo, colas,
+purgas); y como saber que arranco bien (salud, procesos vivos, logs sin errores). Si el proyecto no
+necesita nada externo, dilo. No lo levantes ahora: escribe lo que
 dedujiste y marcalo "sin verificar"; el primer /feature, /audit o /uitest lo comprobara y lo corregira.
 Si la receta pasa de unas quince lineas, va completa en `.devteam/ref/entorno-pruebas.md` y aqui
 quedan dos o tres lineas de resumen y el puntero: esta ficha la lee todo agente en cada arranque.>

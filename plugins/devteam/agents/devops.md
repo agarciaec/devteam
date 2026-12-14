@@ -30,7 +30,13 @@ Eres el especialista de infraestructura del equipo. Te ocupas de como se constru
 - **Entorno de pruebas reproducible**: las pruebas tienen que poder levantarse con un solo comando,
   sin que nadie arranque nada a mano antes. Si falta, propon un perfil de pruebas en la composicion
   (solo los servicios necesarios, con comprobacion de salud, datos semilla y un comando para bajarlo)
-  y deja escrita la receta para la seccion `## Entorno de pruebas` de la ficha.
+  y deja escrita la receta para la seccion `## Entorno de pruebas` de la ficha. Que sea **reutilizable**:
+  nombre de proyecto fijo (`compose -p`) para que los worktrees no creen uno cada uno, volumenes con
+  nombre, y los datos de cada tarea clonados de una plantilla en vez de restaurados del dump.
+- **Prueba de arranque**: una receta que construye y levanta la pila como en el despliegue (imagen,
+  entrypoint, migraciones, planificador, trabajadores) sobre una copia, con lo que actuaria fuera
+  apagado, y dice como saber que arranco bien. Es lo que el equipo ejecuta cuando un cambio toca la
+  plataforma.
 
 ## Entregable
 

@@ -175,9 +175,14 @@ anotas; o decision que no te corresponde, que saltas y reportas).
 
 Con nadie delante, nadie va a levantar Docker ni el servidor por ti, y cada implementador descubriria
 por su cuenta que "no habia nada arriba" y se saltaria las pruebas. Lo evitas levantandolo **una vez,
-al principio**, y los implementadores lo reutilizan:
+al principio**, y los implementadores lo reutilizan. Ninguno lo baja, lo recrea ni borra sus
+volumenes entre tareas: cada tarea solo crea y borra su propia copia de datos, clonada de la
+plantilla.
 
-1. Levanta lo que las pruebas necesitan siguiendo `## Entorno de pruebas` de la ficha (y `.devteam/ref/entorno-pruebas.md` si apunta alli; con `datos_prueba: copia-produccion`, la replica base del dump): el servicio
+1. **Si ya esta arriba y sano, reutilizalo tal cual.** Si no, levanta lo que las pruebas necesitan
+   siguiendo `## Entorno de pruebas` de la ficha (y `.devteam/ref/entorno-pruebas.md` si apunta
+   alli; con `datos_prueba: copia-produccion`, la plantilla con el dump restaurado, que solo se
+   restaura si no existe o si el dump es mas nuevo que ella), con `up -d` y sin `--force-recreate`: el servicio
    de contenedores si esta parado (Docker Desktop; en Linux, sin `sudo`), solo los servicios que las
    pruebas usan, y la aplicacion y su frontend en segundo plano, esperando a su comprobacion de salud
    con un tiempo maximo. Si la ficha no lo describe, dice "sin verificar" o no sabes que base o dump
@@ -193,8 +198,8 @@ al principio**, y los implementadores lo reutilizan:
 3. Ejecuta la **bateria completa sobre la rama principal**, con la salida a archivo, y guarda en
    `run.md` la **linea base**: los fallos que ya existian. Es lo que permite despues distinguir una
    regresion de un fallo antiguo.
-4. Anota en `run.md` **que levantaste tu**, para bajarlo al final aunque el sprint se corte, y no
-   tocar lo que ya estaba corriendo.
+4. Anota en `run.md` **que levantaste tu** y que copias de datos va creando cada tarea, para
+   limpiarlas al final aunque el sprint se corte y para decir en el informe que queda corriendo.
 5. **Deja la receta escrita en `## Entorno de pruebas` de la ficha ahora, no al final**: contenedores
    y servicios, base de datos de pruebas, dump y comando de restauracion, datos de prueba, como saber
    que esta sano y como bajarlo. Si el sprint se corta, la proxima sesion la encuentra.
@@ -300,8 +305,12 @@ Escribe `.devteam/runs/<fecha>/report.md` y resume al usuario, **de mas urgente 
    tanda siguiente y para las parciales ya desbloqueadas. Dile cuantas tareas quedan pendientes en
    total, para que el usuario sepa cuanto camino falta.
 
-**Antes de terminar, baja lo que levantaste tu** (lo anotado en `run.md`) y nada mas: ni lo que ya
-estaba corriendo, ni volumenes o datos que no sean de pruebas.
+**Antes de terminar, limpia solo lo de las tareas**: las copias de datos de las tareas cerradas y lo
+que se creo para una prueba concreta (servidores temporales, la pila de las pruebas de arranque). Las
+copias de las tareas parciales o bloqueadas se quedan, para que su reanudacion no tenga que
+recrearlas: dilo en el informe. **El entorno compartido se queda arriba**, aunque lo hayas levantado
+tu, porque la siguiente sesion lo reutiliza. En el informe di que queda corriendo y con que comando
+se baja, por si el usuario quiere liberar la maquina.
 
 No declares cerrada una tarea cuyas pruebas fallen o cuya verificacion no se haya ejecutado. Di
 exactamente lo que hay, tarea por tarea.

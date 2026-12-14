@@ -184,7 +184,7 @@ regenera el indice (ruta en el inicio de sesion, o
 `ls -d ~/.claude/plugins/cache/devteam-local/devteam/*/scripts/devteam.mjs | sort -V | tail -1`):
 
 ```
-devteam new <slug> --titulo "..." --origen "audit <fecha>" --nivel <sugerido> --gravedad <g> --depende <a,b> --pantallas si|no
+devteam new <slug> --titulo "..." --origen "audit <fecha>" --nivel <sugerido> --gravedad <g> --depende <a,b> --pantallas si|no [--plataforma si]
 ```
 
 Despues escribe el cuerpo de su `spec.md` con:

@@ -17,7 +17,7 @@ te la da el inicio de sesion ("Herramienta: node ..."); si no la tienes:
 `ls -d ~/.claude/plugins/cache/devteam-local/devteam/*/scripts/devteam.mjs | sort -V | tail -1`.
 Abajo, `devteam` significa `node <esa ruta>`.
 
-- `devteam new <slug> --titulo "..." --origen usuario --nivel ligero|estandar|completo --gravedad <g> --pantallas si|no`
+- `devteam new <slug> --titulo "..." --origen usuario --nivel ligero|estandar|completo --gravedad <g> --pantallas si|no [--plataforma si]`
 - `devteam begin <slug>` al empezar a trabajar; `devteam set <slug> clave=valor ...` para registrar
   avances (`commit=`, `verificacion.pruebas=ok`, `verificacion.e2e=ok`, `entorno="..."`, `falta="..."`)
 - `devteam run <slug> <etiqueta> -- <comando>` para cada ejecucion de pruebas o construccion
@@ -96,8 +96,9 @@ Sin `code-reviewer` ni `qa-tester`, la verificacion no desaparece, la haces tu:
 - **Autorrevision en vez de `code-reviewer`.** Repasa tu propio `git diff` contra una lista corta:
   casos limite no cubiertos, errores capturados y descartados en silencio, y las convenciones que
   marca `context.md`.
-- **Tu ejecutas las pruebas en vez de `qa-tester`.** Levanta el entorno, corre la bateria completa de
-  cada capa y, si la tarea toco pantallas, un script de extremo a extremo de los flujos cambiados.
+- **Tu ejecutas las pruebas en vez de `qa-tester`.** Con el entorno arriba (reutilizado si ya lo
+  estaba), corre la bateria completa de cada capa y, si la tarea toco pantallas, un script de
+  extremo a extremo de los flujos cambiados. Si toco como se construye o arranca, la prueba de arranque.
   `qa-tester` entra solo cuando el nivel lo autoriza o cuando no puedas automatizar ese flujo tu misma.
 - `security-auditor` en datos sensibles **no se recorta nunca**, en ningun modo: ahi ahorrar no
   compensa.
@@ -127,29 +128,79 @@ producen paginas que no aportan nada leidas enteras. Ejecutalos siempre con
 guarda la salida completa en `tasks/<slug>/logs/<etiqueta>.log` y a tu contexto solo trae el
 resultado, la duracion y las lineas de error. Conserva el codigo de salida, asi que sabes si paso.
 
-**Las pruebas no esperan al entorno, y son completas.** Que Docker, la base de datos o el servidor
-"no esten arriba" no es motivo para no probar: **lo levantas tu**.
+**Las pruebas no esperan al entorno.** Que Docker, la base de datos o el servidor "no esten arriba"
+no es motivo para no probar: **lo levantas tu**. Pero el entorno **se reutiliza, no se recicla**:
+recrearlo en cada prueba es lo que mas tiempo cuesta y no verifica nada nuevo.
 
 - Sigue `## Entorno de pruebas` de la ficha y, si apunta alli, la receta completa de
   `.devteam/ref/entorno-pruebas.md`. Si falta, dice "sin verificar", o no sabes que base,
   contenedor o dump usar, **recuperalo antes de rendirte** (ver abajo) y corrige la ficha al cerrar.
+- **Primero mira si ya esta arriba** (`docker ps` y su comprobacion de salud). Si esta sano, usalo
+  tal cual. Si no, arrancalo con `up -d` (sin `--force-recreate`, sin `--build` salvo que cambien
+  la imagen o sus dependencias). Si el servicio de contenedores esta parado, arrancalo cuando este
+  instalado (Docker Desktop; en Linux, sin `sudo`). Levanta **solo los servicios que las pruebas
+  necesitan**, y la aplicacion y su frontend en segundo plano, esperando a su comprobacion de salud
+  con un tiempo maximo.
+- **El entorno compartido** (base de datos, cache, cola y sus volumenes) es del proyecto, no de la
+  tarea: nombre fijo con el prefijo de la ficha (con `compose -p <prefijo>pruebas` si hace falta, para
+  que los worktrees usen el mismo en vez de crear uno cada uno) y volumenes con nombre. **No lo bajes
+  al terminar, no lo recrees y no borres sus volumenes** (`down -v`, `volume rm`, `rm -f`) salvo que
+  este roto y no se recupere reiniciandolo, o que lo pida el usuario. Lo que si se borra al cerrar es
+  lo **propio de la tarea**: su copia de datos y los procesos o contenedores que creaste solo para
+  ella.
 - Si la ficha dice `datos_prueba: copia-produccion`, las pruebas van contra una **copia local** de
-  los dumps de produccion, con las reglas que trae el inicio de sesion: solo `127.0.0.1`, una copia
-  por tarea (`<prefijo>task-<slug>-<motor>`) que borras al cerrar, credenciales desechables, el
-  `.env` real anulado con variables exportadas, y en informes y logs solo conteos y agregados. Los
-  dumps los pone el usuario: si faltan o son viejos para lo que pide la tarea, dilo; **nunca te
-  conectes a produccion para obtenerlos**.
-- Si el servicio de contenedores esta parado, arrancalo cuando este instalado (Docker Desktop; en
-  Linux, sin `sudo`). Levanta **solo los servicios que las pruebas necesitan**, y la aplicacion y su
-  frontend en segundo plano, esperando a su comprobacion de salud con un tiempo maximo.
+  los dumps de produccion. El dump se restaura **una vez** en una plantilla (y otra vez solo si el
+  usuario trae un dump nuevo); cada tarea **clona** la plantilla (en PostgreSQL,
+  `createdb -T <plantilla> <prefijo>task_<slug>`), que tarda segundos, en vez de restaurar el dump,
+  que tarda minutos. La copia de la tarea **dura toda la tarea**, entre iteraciones y sesiones, y se
+  borra al cerrarla. Se recrea solo si una prueba la dejo inservible. El resto de reglas las trae el
+  inicio de sesion: solo `127.0.0.1`, credenciales desechables, el `.env` real anulado con variables
+  exportadas, y en informes y logs solo conteos y agregados. Los dumps los pone el usuario: si faltan
+  o son viejos para lo que pide la tarea, dilo; **nunca te conectes a produccion para obtenerlos**.
+- **Si la imagen lleva el codigo dentro**, para iterar no la reconstruyas en cada cambio: monta el
+  codigo o ejecuta la aplicacion desde el codigo fuente contra el entorno. La imagen se reconstruye
+  para la prueba de arranque (abajo) o cuando cambian sus dependencias.
 - Si algo no se puede levantar, busca el sustituto antes de rendirte (base de datos en memoria, doble
   de pruebas para los servicios externos). Lo que no se ejecute se declara **no ejecutado**, con el
   comando y su error, nunca "no habia entorno".
-- **Baterias completas de cada capa**: servidor, cliente y extremo a extremo con la aplicacion
-  arriba. Probar solo el servidor deja la interfaz sin verificar. Si tarda mucho, ejecutala en
-  segundo plano; no la sustituyas por un subconjunto sin decirlo.
-- Solo servicios locales o de pruebas: nunca produccion, ni cuentas ni servicios reales. Al terminar,
-  baja solo lo que levantaste tu.
+- Solo servicios locales o de pruebas: nunca produccion, ni cuentas ni servicios reales.
+
+**Cuanto probar y cuando.** Ni todo en cada cambio ni solo lo facil:
+
+| Momento | Que se ejecuta |
+|---|---|
+| Mientras iteras | Las pruebas de lo que tocaste (el archivo, modulo o marca de pruebas afectados), tantas veces como haga falta |
+| Antes de cerrar, **una vez** | La bateria **completa** de cada capa (servidor, cliente) y, si toca pantallas, el extremo a extremo de los flujos cambiados con la aplicacion arriba. Si falla y corriges, repite lo que fallo; la completa no se repite entera salvo que el arreglo toque codigo compartido |
+| Si el cambio toca **como se construye o arranca** | La **prueba de arranque**, una vez antes de cerrar (abajo) |
+
+La bateria completa no se sustituye por un subconjunto sin decirlo; si tarda mucho, ejecutala en
+segundo plano. Y **no se ejecuta dos veces sobre el mismo codigo**: si `qa-tester` (o el
+`implementer`) ya la paso sobre el codigo final y nada cambio despues, usa su registro.
+
+**Prueba de arranque.** Las pruebas unitarias y de integracion no dicen si la aplicacion arranca
+como en el despliegue: un `Dockerfile` roto, una dependencia que falta en la imagen, una migracion que
+no aplica, un ajuste que solo se lee al arrancar o un proceso en segundo plano (planificador,
+trabajadores, tareas programadas) que muere al iniciar pasan todas las pruebas. Es obligatoria cuando
+el commit toca imagenes, composicion, dependencias, ajustes, migraciones, scripts de arranque o de
+despliegue, o procesos en segundo plano; `devteam check` lo detecta en el commit. Como se hace:
+
+1. Construye como en el despliegue (la imagen, o el paquete) y arranca la pila **completa** con sus
+   procesos, sobre la copia de la tarea, nunca sobre la replica ni sobre produccion. Lo que actuaria
+   fuera (correo, colas o APIs externas) va apagado o contra un doble; las purgas o tareas que
+   borran datos solo pueden correr sobre la copia de la tarea.
+2. Comprueba: las migraciones aplican, la comprobacion de salud responde, cada proceso sigue vivo
+   pasado un minuto, y los logs de ese minuto no tienen errores ni trazas. Una peticion real a la
+   aplicacion, no solo al endpoint de salud.
+3. Guarda la salida con `devteam run <slug> arranque -- <comando>` y registra
+   `verificacion.arranque=ok`. Despues baja **solo lo que levantaste para esta prueba**; el entorno
+   compartido se queda.
+
+Si las pruebas del proyecto ya levantan los procesos reales como en el despliegue (p. ej. un extremo
+a extremo que arranca los servicios con su configuracion de despliegue), esa ejecucion **vale como
+prueba de arranque**: no la dupliques, registra `verificacion.arranque=ok` citando su registro. Si
+de verdad el cambio no afecta al arranque (una dependencia solo de desarrollo, un comentario),
+escribe en `log.md` `Arranque no necesario: <motivo>`. Si no se pudo arrancar, la tarea queda
+`parcial` con lo que falta.
 
 **Si no sabes que levantar o que base usar, recupera lo que se hizo antes.** Lo que se descubrio en
 sesiones anteriores suele estar escrito, aunque no en la ficha. Busca con busquedas acotadas, sin
@@ -257,7 +308,8 @@ una sola cosa concreta. Nunca apuntes las pruebas a una base que no sea claramen
 
    Si la tarea ya esta cerrada, dilo y pregunta si es una continuacion. Solo si los tres pasos no
    dan nada es una tarea nueva: elige un `<slug>` corto y creala con `devteam new`, marcando
-   `--pantallas si` si va a tocar la interfaz (eso exigira prueba de extremo a extremo al cerrar).
+   `--pantallas si` si va a tocar la interfaz (eso exigira prueba de extremo a extremo al cerrar), y
+   `--plataforma si` si va a cambiar como se construye o arranca (exigira la prueba de arranque).
    Si reconstruiste el spec desde un informe, crealo igual con `devteam new ... --origen "audit <fecha>"`.
 4. Escribe el cuerpo de `spec.md`, o completa el que ya habia: que se pide, que queda fuera, y los **criterios de aceptacion** concretos con los que se sabra si esta terminado. Despues, `devteam begin <slug>`: marca la tarea en curso en esta sesion.
 5. Si el proyecto no tiene git, avisa al usuario: los cambios no seran reversibles ni revisables como diff.
@@ -315,10 +367,10 @@ presupuesto de verificacion del modo de consumo.
 
 Cada uno devuelve el codigo con su ruta exacta. **Tu lo aplicas**, en un orden que deje el proyecto coherente: primero datos, luego servidor, luego interfaz.
 
-Tras aplicar, levanta el entorno y ejecuta lo que corresponda (construccion, arranque, pruebas
-completas), cada una con `devteam run` como se indico arriba, y comprueba que funciona de
-verdad. Si algo falla, arreglalo o
-vuelve a consultar al especialista con SendMessage.
+Tras aplicar, con el entorno arriba, ejecuta lo que corresponda segun "Cuanto probar y cuando"
+(las pruebas de lo tocado, la bateria completa antes de cerrar y, si toca, la prueba de arranque),
+cada una con `devteam run` como se indico arriba, y comprueba que funciona de verdad. Si algo
+falla, arreglalo o vuelve a consultar al especialista con SendMessage.
 
 ## Fase 4: Verificacion en paralelo
 
@@ -367,6 +419,10 @@ casualidad: es una regla que al proyecto le falta. Anotala en la Fase 5.
    ```
    devteam set <slug> estado=cerrada commit=<hash> verificacion.pruebas=ok verificacion.e2e=ok entorno="<contenedores, base y dump usados, o ninguno>"
    ```
+
+   Si el cambio toco como se construye o arranca, anade `verificacion.arranque=ok` tras la prueba de
+   arranque (sin ella, `check` no deja cerrar). Borra la copia de datos de la tarea y lo que creaste
+   solo para ella; el entorno compartido se queda arriba.
 
    En proyectos moviles o nativos, registra tambien `verificacion.dispositivo`: `ok` solo si se
    probo en un dispositivo o emulador (o en la version web, si el proyecto la tiene y cubre el

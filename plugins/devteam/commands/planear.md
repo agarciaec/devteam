@@ -123,7 +123,7 @@ Con el plan aprobado:
 
 - Para cada tarea nueva, creala con la herramienta devteam (ruta en el inicio de sesion, o
   `ls -d ~/.claude/plugins/cache/devteam-local/devteam/*/scripts/devteam.mjs | sort -V | tail -1`):
-  `devteam new <slug> --titulo "..." --origen "plan <fecha>" --nivel <sugerido> --gravedad <g> --depende <a,b> --pantallas si|no`.
+  `devteam new <slug> --titulo "..." --origen "plan <fecha>" --nivel <sugerido> --gravedad <g> --depende <a,b> --pantallas si|no [--plataforma si]`.
   Si la tarea ya existia pendiente o parcial, no la dupliques: ajustala con `devteam set`.
 - Escribe el cuerpo de cada `spec.md`: origen (la ruta del plan y la solicitud original), que se
   pide, que queda fuera, criterios de aceptacion, zonas probables y enfoque, riesgos, y las

@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import {
   main, parsearCabecera, serializarCabecera, validarSpec, traducirEstado, slugDeCelda,
   leerIndiceAnterior, planearMigracion, comprobarTarea, estadoProyecto, revisarProyecto,
-  textoInicio, MARCA_INDICE, hoy,
+  textoInicio, MARCA_INDICE, hoy, esArchivoPlataforma,
 } from '../devteam.mjs';
 
 function proyecto(archivos = {}) {
@@ -245,6 +245,49 @@ test('pruebas no-aplica solo vale si no hay codigo ni pantallas', async (t) => {
   assert.ok(comprobarTarea(g, 'analisis').ok, comprobarTarea(g, 'analisis').errores.join('\n'));
   await cli(g, 'set', 'analisis', `commit=${conCodigo}`);
   assert.ok(comprobarTarea(g, 'analisis').errores.some((e) => e.includes('cambia codigo')));
+});
+
+test('reconoce los archivos que cambian como se construye o arranca la aplicacion', () => {
+  for (const f of ['Dockerfile', 'docker/Dockerfile.prod', 'docker-compose.override.yml', 'deploy/compose.yml',
+    'package.json', 'backend/requirements-dev.txt', 'pyproject.toml', 'src/Api/Api.csproj', 'go.mod',
+    'app/settings/base.py', 'config/settings.py', 'src/Web/appsettings.Development.json', '.env.example',
+    'docker-entrypoint.sh', 'apps/citas/migrations/0042_auto.py', 'src/Infra/Migrations/2026_Init.cs',
+    'deploy/central/cron-cli.sh', 'src/Web/Program.cs', 'proyecto/celery.py']) {
+    assert.ok(esArchivoPlataforma(f), f);
+  }
+  for (const f of ['src/app.py', 'frontend/src/App.tsx', 'tests/test_settings_view.py', 'README.md', 'docs/notas.txt', 'src/components/package-card.tsx']) {
+    assert.equal(esArchivoPlataforma(f), false, f);
+  }
+});
+
+test('cerrar un cambio de plataforma exige el arranque o un motivo escrito', async (t) => {
+  const r0 = proyecto();
+  await cli(r0, 'new', 'plan-docker', '--plataforma', 'si');
+  assert.equal(leer(r0, '.devteam/tasks/plan-docker/spec.md').match(/arranque: (\S+)/)[1], 'pendiente');
+  await tareaCerrable(r0, 'plan-docker');
+  assert.ok(comprobarTarea(r0, 'plan-docker').errores.some((e) => e.includes('arranque esta pendiente')));
+
+  if (spawnSync('git', ['--version']).status !== 0) return t.skip('git no disponible');
+  const g = proyecto({ 'app.py': 'x = 1\n', 'Dockerfile': 'FROM scratch\n' });
+  const git = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: g, encoding: 'utf8' });
+  git('init', '-q');
+  git('add', 'app.py');
+  git('commit', '-qm', 'codigo');
+  const soloCodigo = git('rev-parse', '--short', 'HEAD').stdout.trim();
+  git('add', 'Dockerfile');
+  git('commit', '-qm', 'imagen');
+  const conImagen = git('rev-parse', '--short', 'HEAD').stdout.trim();
+
+  await tareaCerrable(g, 'cambio', [`commit=${soloCodigo}`]);
+  assert.ok(comprobarTarea(g, 'cambio').ok, 'sin archivos de plataforma basta con las pruebas');
+  await cli(g, 'set', 'cambio', `commit=${conImagen}`);
+  const r = comprobarTarea(g, 'cambio');
+  assert.ok(r.errores.some((e) => e.includes('Dockerfile') && e.includes('verificacion.arranque=ok')), r.errores.join('\n'));
+  fs.appendFileSync(path.join(g, '.devteam/tasks/cambio/log.md'), 'Arranque no necesario: solo cambia un comentario de la imagen\n');
+  const r2 = comprobarTarea(g, 'cambio');
+  assert.ok(r2.ok && r2.avisos.some((a) => a.includes('justifica')), 'con motivo escrito queda como aviso');
+  await cli(g, 'set', 'cambio', 'verificacion.arranque=ok');
+  assert.ok(comprobarTarea(g, 'cambio').avisos.every((a) => !a.includes('justifica')));
 });
 
 test('check avisa si la verificacion dice ok sin registros en logs/', async () => {

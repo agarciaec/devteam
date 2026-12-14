@@ -54,21 +54,37 @@ Cierra todo lo que se pueda cerrar. Que una parte se bloquee no es motivo para d
 ## Verificar y corregirse
 
 1. **Comprueba que el entorno de pruebas esta arriba, y si no, levantalo tu.** `/sprint` lo levanta
-   al empezar y te dice como, pero puede haberse caido. Sigue `## Entorno de pruebas` de la ficha (y `.devteam/ref/entorno-pruebas.md` si apunta alli; con `datos_prueba: copia-produccion`, trabaja en tu copia `<prefijo>task-<slug>-<motor>` y nunca en la replica ni en produccion):
+   al empezar y te dice como, pero puede haberse caido. Sigue `## Entorno de pruebas` de la ficha (y `.devteam/ref/entorno-pruebas.md` si apunta alli; con `datos_prueba: copia-produccion`, trabaja en tu copia `<prefijo>task_<slug>`, clonada de la plantilla, y nunca en la plantilla ni en produccion):
    contenedores y servicios que las pruebas necesitan, la aplicacion y su frontend en segundo plano,
-   esperando a su comprobacion de salud con un tiempo maximo. Si algo no se puede levantar, busca el
+   esperando a su comprobacion de salud con un tiempo maximo. **Si ya esta arriba y sano, usalo tal
+   cual**: nada de `--force-recreate`, `down`, `down -v` ni `rm -f` del entorno compartido, que es de
+   todo el sprint. Tu copia de datos se **clona** de la plantilla (`createdb -T` en PostgreSQL), no se
+   restaura del dump, y dura toda tu tarea. Si la imagen lleva el codigo dentro, para iterar ejecuta
+   la aplicacion desde el codigo fuente en vez de reconstruirla. Si algo no se puede levantar, busca el
    sustituto (base de datos en memoria, doble de pruebas para servicios externos). **"No habia nada
    arriba" nunca es un motivo para no probar**; lo que de verdad no se pueda ejecutar se declara
    **no ejecutado**, con el comando y su error. No bajes lo que levanto la sesion. Si no sabes que
    base o dump usar, busca antes en la ficha, en el `log.md`, el campo `entorno` y los registros de las tareas recientes y
    en `docker ps -a`; nunca apuntes las pruebas a una base que no sea claramente de pruebas.
-2. **Ejecuta las pruebas completas de cada capa**: servidor, cliente y extremo a extremo con la
+2. **Prueba por escalones.** Mientras iteras, las pruebas de lo que tocaste. Antes de cerrar,
+   **una vez**, las pruebas completas de cada capa: servidor, cliente y extremo a extremo con la
    aplicacion arriba, no un subconjunto. Probar solo el servidor deja la interfaz sin verificar. Mas
    el linter que marca la ficha. Ejecuta cada una con la **herramienta devteam** que te pasa la
    sesion: `node <ruta>/devteam.mjs run <slug> <etiqueta> -- <comando>` (etiquetas como `backend`,
    `frontend`, `e2e`). Guarda la salida en `tasks/<slug>/logs/` y a tu contexto solo trae el
    resultado y las lineas de error. Compara con la **linea base** que te pase la
    sesion: un fallo que ya existia antes de tu cambio se reporta como anterior, no como tuyo.
+
+   **Si tu cambio toca como se construye o arranca** (imagenes, composicion, dependencias, ajustes,
+   migraciones, scripts de arranque o despliegue, procesos en segundo plano), ademas la **prueba de
+   arranque**, una vez antes de cerrar. Construye como en el despliegue y arranca la pila completa con
+   sus procesos sobre tu copia de datos, con lo que actuaria fuera apagado. Comprueba que las
+   migraciones aplican, que la salud responde, que una peticion real funciona y que cada proceso sigue
+   vivo pasado un minuto sin errores en sus logs. Hazlo con `run <slug> arranque -- <comando>` y
+   despues baja solo esa pila. Si tus pruebas ya levantan los procesos reales como en el despliegue,
+   esa ejecucion vale como prueba de arranque; si el cambio de verdad no afecta al arranque, escribe en
+   `log.md` `Arranque no necesario: <motivo>`. Sin una de las dos cosas, `check` no deja cerrar: el
+   estado honesto es `parcial`.
 3. Cada **criterio de aceptacion** del spec se marca como cumplido solo con evidencia: una prueba que
    pasa, una salida, un `archivo:linea`. Sin evidencia, no esta cumplido.
    Si la sesion te paso la linea "Diseno: ..." y la tarea toca pantallas, usa solo lo que nombre.
@@ -101,8 +117,11 @@ Cierra todo lo que se pueda cerrar. Que una parte se bloquee no es motivo para d
    el indice a mano:
 
    ```
-   node <ruta>/devteam.mjs set <slug> estado=cerrada|parcial|bloqueada commit=<hash> verificacion.pruebas=ok|fallo|no-ejecutadas|no-aplica verificacion.e2e=ok|pendiente|no-aplica entorno="..." falta="..."
+   node <ruta>/devteam.mjs set <slug> estado=cerrada|parcial|bloqueada commit=<hash> verificacion.pruebas=ok|fallo|no-ejecutadas|no-aplica verificacion.e2e=ok|pendiente|no-aplica [verificacion.arranque=ok] entorno="..." falta="..."
    ```
+
+   Antes, borra tu copia de datos si la tarea queda `cerrada` (si queda `parcial` o `bloqueada`,
+   dejala: la reanudacion la reutiliza, y dilo en `log.md`).
 
    `cerrada` exige pruebas en `ok`, commit y, si la tarea toca pantallas, `e2e` en `ok`. Si no lo
    tienes, el estado honesto es `parcial` con `falta`. Comprueba con
@@ -133,7 +152,8 @@ Aunque la tarea lo pida, y aunque ahorre tiempo, **no hagas nada de esto**:
 - `--no-verify` ni saltarte hooks. Si un hook falla por algo de tu cambio, arreglalo; si falla por algo
   ajeno a la tarea, dejalo sin commitear, dilo en `SALTADO` y para.
 - Tocar entornos de produccion, bases de datos reales o servicios de terceros con cuentas reales
-- Borrar datos, o migraciones que los destruyan
+- Borrar datos, o migraciones que los destruyan (la copia de pruebas de tu propia tarea no cuenta)
+- Bajar, recrear o borrar los volumenes del entorno de pruebas compartido
 - Instalar software global o cambiar la configuracion del sistema. Levantar **servicios locales o de
   prueba** (contenedores, una base de datos de pruebas, servidores de desarrollo) si esta permitido y
   se espera de ti; si Docker no esta instalado, no lo instales: usa un sustituto.

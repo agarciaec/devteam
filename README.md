@@ -272,9 +272,19 @@ nada arriba": si Docker esta parado, lo arranca; levanta la base de datos y los 
 pruebas necesitan, y la aplicacion y su frontend en segundo plano, esperando a que respondan. Si algo
 no se puede levantar, busca un sustituto (base de datos en memoria, doble de pruebas para un servicio
 externo) antes de rendirse, y solo lo que de verdad no se pudo ejecutar se declara *no ejecutado*, con
-el comando y su error. Ejecuta la bateria **entera de cada capa** —servidor, cliente y extremo a
-extremo con la aplicacion arriba—, no solo el servidor. Todo contra servicios locales o de pruebas,
-nunca produccion, y al terminar baja solo lo que levanto. La receta de cada proyecto queda en la
+el comando y su error. Todo contra servicios locales o de pruebas, nunca produccion.
+
+**El entorno se reutiliza, no se recicla.** Si ya esta arriba y sano, se usa tal cual: nada de
+recrearlo, bajarlo al terminar ni borrar sus volumenes, que es lo que mas tiempo costaba. El dump se
+restaura una vez en una plantilla y cada tarea **clona** de ella su copia de datos (segundos, no
+minutos), que dura toda la tarea y se borra al cerrarla. Las pruebas van por escalones: mientras se
+itera, las de lo tocado; antes de cerrar, **una vez**, la bateria **entera de cada capa** —servidor,
+cliente y extremo a extremo con la aplicacion arriba—, sin repetirla sobre el mismo codigo. Y si el
+cambio toca como se construye o arranca (imagen, composicion, dependencias, ajustes, migraciones,
+arranque, procesos en segundo plano), la **prueba de arranque**: construir y levantar la pila completa
+como en el despliegue, con su planificador y trabajadores, sobre la copia de la tarea, y comprobar
+salud, procesos vivos y logs sin errores. `devteam check` la exige cuando el commit toca esos
+archivos. La receta de cada proyecto queda en la
 seccion `## Entorno de pruebas` de su ficha: `/onboard` la deduce y la marca *sin verificar*, y el
 primer `/feature`, `/audit` o `/uitest` la comprueba y la corrige.
 
@@ -669,7 +679,8 @@ poda—. Desde la 0.14, lo comprobable lo comprueba codigo:
   deniega con el motivo y el modelo sigue por otro camino o lo anota para el informe.
 - **Comprobacion de cierre al terminar cada turno.** Si una tarea de la sesion dice estar cerrada,
   parcial o bloqueada sin cumplir el minimo (commit, pruebas en `ok`, prueba de extremo a extremo si
-  toca pantallas, que falta si es parcial), el turno no termina: se le devuelve al modelo lo que
+  toca pantallas, prueba de arranque si el commit cambia como se construye o arranca, que falta si es
+  parcial), el turno no termina: se le devuelve al modelo lo que
   falta. Si insiste, deja pasar, pero la tarea queda como `parcial` con el motivo en su `log.md`: el
   indice nunca dice "cerrada" sin serlo. Las tareas que siguen "en curso" no se tocan, porque pueden
   estar esperando tu respuesta. Una tarea devuelta a `pendiente` tampoco: no dice estar terminada. Cerrar a mano una tarea que venia parcial o pendiente sin cumplir el
@@ -678,13 +689,19 @@ poda—. Desde la 0.14, lo comprobable lo comprueba codigo:
   cuya salida queda en `logs/`; si no la hay, `check` avisa. Una tarea que no cambia codigo
   (inventario, analisis) registra `no-aplica`, que la herramienta rechaza si el commit toca codigo o
   la tarea toca pantallas.
+- **Prueba de arranque cuando el cambio toca la plataforma.** Si el commit de una tarea cambia
+  imagenes, composicion, dependencias, ajustes, migraciones, scripts de arranque o despliegue, o
+  procesos en segundo plano, `check` exige `verificacion.arranque=ok`: la aplicacion se levanto como
+  en el despliegue y sus procesos siguieron vivos. Si el cambio de verdad no afecta al arranque, una
+  linea `Arranque no necesario: <motivo>` en `log.md` lo convierte en aviso. Al crear la tarea,
+  `devteam new ... --plataforma si` la deja pendiente desde el principio.
 - **Ficha en dos niveles.** `context.md` es el nucleo que lee todo agente en cada arranque, con un
   objetivo de 150 lineas, 25 trampas y 20 lecciones que `devteam lint` vigila. Las recetas largas
   —como levantar el entorno de pruebas, como desplegar— van a `.devteam/ref/` y en la ficha queda su
   resumen y el puntero. `/migrar` las mueve solo; consolidar trampas y lecciones lo propone el modelo
   y lo aplica con tu confirmacion. Las decisiones sustituidas pasan a `decisions-historico.md`.
 - **Pruebas contra una copia local de produccion**, por defecto cuando hay dumps del proyecto en la
-  maquina: replica base mas una copia por tarea, solo en `127.0.0.1`, credenciales desechables, el
+  maquina: el dump restaurado una vez en una plantilla y una copia clonada de ella por tarea, solo en `127.0.0.1`, credenciales desechables, el
   `.env` real anulado, y en informes y logs solo conteos y agregados. Los dumps los pones tu: el
   equipo nunca se conecta a produccion para obtenerlos, y la guardia impide versionarlos. Sin dumps,
   datos sinteticos (`datos_prueba` en la cabecera de la ficha).

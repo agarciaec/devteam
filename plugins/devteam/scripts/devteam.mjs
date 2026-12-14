@@ -17,7 +17,21 @@ const VALORES_VERIFICACION = {
   pruebas: ['ok', 'fallo', 'no-ejecutadas', 'no-aplica', 'desconocido'],
   e2e: ['ok', 'pendiente', 'no-aplica', 'desconocido'],
   dispositivo: ['ok', 'pendiente', 'no-aplica', 'desconocido'],
+  arranque: ['ok', 'pendiente', 'no-aplica', 'desconocido'],
 };
+
+// Archivos que cambian como se construye o arranca la aplicacion: si un commit los toca, no basta
+// con las pruebas; hay que levantarla como en el despliegue (verificacion.arranque).
+const RE_PLATAFORMA = [
+  /(^|\/)(Dockerfile[^/]*|[^/]+\.dockerfile|\.dockerignore|(docker-)?compose[^/]*\.ya?ml)$/i,
+  /(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|requirements[^/]*\.txt|pyproject\.toml|uv\.lock|poetry\.lock|Pipfile(\.lock)?|go\.(mod|sum)|Cargo\.(toml|lock)|composer\.(json|lock)|Gemfile(\.lock)?|pom\.xml|build\.gradle(\.kts)?|[^/]+\.csproj|Directory\.(Packages|Build)\.props)$/i,
+  /(^|\/)(settings(\/[^/]+)?\.py|settings\.py|appsettings[^/]*\.json|\.env\.(example|sample|template)|Procfile|[^/]*entrypoint[^/]*|supervisord[^/]*\.conf|nginx[^/]*\.conf|[^/]+\.service|crontab[^/]*|celery\.py|wsgi\.py|asgi\.py|Program\.cs|Startup\.cs)$/i,
+  /(^|\/)(settings|migrations|Migrations|alembic|deploy|db\/migrate)\//,
+];
+
+export function esArchivoPlataforma(f) {
+  return RE_PLATAFORMA.some((re) => re.test(f));
+}
 const ORDEN_CLAVES = ['slug', 'titulo', 'estado', 'nivel', 'origen', 'gravedad', 'depende', 'creada',
   'cerrada', 'rama', 'commit', 'toca_pantallas', 'verificacion', 'entorno', 'falta'];
 const ORDEN_FICHA = ['modo_consumo', 'datos_prueba', 'prefijo_contenedores', 'hosts_produccion', 'datos_sensibles'];
@@ -172,7 +186,7 @@ export function validarSpec(data, carpeta) {
   if (data.depende !== undefined && data.depende !== '' && !Array.isArray(data.depende)) e.push('depende debe ser una lista: [a, b]');
   const v = data.verificacion;
   if (v !== undefined && v !== '') {
-    if (typeof v !== 'object' || Array.isArray(v)) e.push('verificacion debe tener subclaves: pruebas, e2e, dispositivo');
+    if (typeof v !== 'object' || Array.isArray(v)) e.push('verificacion debe tener subclaves: pruebas, e2e, dispositivo, arranque');
     else for (const [k, val] of Object.entries(v)) {
       const lista = VALORES_VERIFICACION[k];
       if (lista && val !== '' && !lista.includes(val)) e.push(`verificacion.${k} "${val}" no valido (${lista.join(', ')})`);
@@ -309,7 +323,7 @@ export function nuevaTarea(root, slug, op = {}) {
     slug, titulo: op.titulo || '', estado: 'pendiente', nivel: op.nivel || '', origen: op.origen || 'usuario',
     gravedad: op.gravedad || '-', depende: op.depende ? String(op.depende).split(',').map((s) => s.trim()).filter(Boolean) : [],
     creada: hoy(), cerrada: '', rama: '', commit: '', toca_pantallas: pantallas,
-    verificacion: { pruebas: 'no-ejecutadas', e2e: pantallas === 'si' ? 'pendiente' : 'no-aplica', dispositivo: op.dispositivo === 'si' ? 'pendiente' : 'no-aplica' },
+    verificacion: { pruebas: 'no-ejecutadas', e2e: pantallas === 'si' ? 'pendiente' : 'no-aplica', dispositivo: op.dispositivo === 'si' ? 'pendiente' : 'no-aplica', arranque: op.plataforma === 'si' ? 'pendiente' : 'no-aplica' },
     entorno: '', falta: '',
   };
   const errores = validarSpec(data, slug);
@@ -358,10 +372,18 @@ function commitExiste(root, c) {
 }
 
 // Archivos de codigo que cambia un commit: todo lo que no es .devteam/ ni documentacion.
-function codigoDelCommit(root, c) {
+function archivosDelCommit(root, c) {
   const r = spawnSync('git', ['show', '--name-only', '--format=', c], { cwd: root, encoding: 'utf8' });
   if (r.status !== 0) return [];
-  return r.stdout.split('\n').map((l) => l.trim()).filter((l) => l && !/^\.devteam\//.test(l) && !/\.(md|txt|rst)$/i.test(l));
+  return r.stdout.split('\n').map((l) => l.trim()).filter((l) => l && !/^\.devteam\//.test(l));
+}
+
+function codigoDelCommit(root, c) {
+  return archivosDelCommit(root, c).filter((l) => !/\.(md|txt|rst)$/i.test(l));
+}
+
+function plataformaDelCommit(root, c) {
+  return archivosDelCommit(root, c).filter((l) => !/\.(md|rst)$/i.test(l) && esArchivoPlataforma(l));
 }
 
 function hayRegistros(dir) {
@@ -403,6 +425,14 @@ export function comprobarTarea(root, slug) {
     }
     if (d.toca_pantallas === 'si' && v.e2e !== 'ok') errores.push(`toca pantallas y verificacion.e2e="${v.e2e ?? ''}": ejecuta el script de extremo a extremo y registra ${fijar('verificacion.e2e=ok')}, o marca la tarea parcial con falta`);
     if (v.dispositivo === 'pendiente') errores.push(`verificacion.dispositivo esta pendiente: pruebala en un dispositivo o emulador, o deja la tarea parcial con falta`);
+    const plataforma = commitValido ? plataformaDelCommit(root, d.commit) : [];
+    if (v.arranque !== 'ok' && (v.arranque === 'pendiente' || plataforma.length)) {
+      const log = path.join(t.dir, 'log.md');
+      const motivo = plataforma.length ? `el commit cambia como se construye o arranca la aplicacion (${plataforma.slice(0, 3).join(', ')}${plataforma.length > 3 ? '...' : ''})` : 'verificacion.arranque esta pendiente';
+      const exento = plataforma.length && v.arranque !== 'pendiente' && fs.existsSync(log) && /arranque no necesario:\s*\S/i.test(leer(log));
+      if (exento) avisos.push(`${motivo}, pero log.md justifica que no hace falta arrancarla: revisa que el motivo se sostiene`);
+      else errores.push(`${motivo}: levantala como en el despliegue (construir, migrar, arrancar con sus procesos y comprobar salud y logs) y registra ${fijar('verificacion.arranque=ok')}; si el cambio no afecta al arranque (p. ej. solo una dependencia de desarrollo), escribe en log.md "Arranque no necesario: <motivo>"; si no se pudo, deja la tarea parcial con falta`);
+    }
   }
   if (['parcial', 'bloqueada', 'abandonada'].includes(d.estado) && !d.falta) {
     errores.push(`estado "${d.estado}" sin falta: escribe que falta o por que (${fijar('falta="..."')})`);
@@ -1000,12 +1030,13 @@ export function textoInicio(root, rutaScript, ahora = new Date(), op = {}) {
   }
   L.push(`Modo de consumo: ${f.data.modo_consumo || 'sin declarar'}. Datos de prueba: ${f.data.datos_prueba || 'sin declarar'}${f.data.datos_sensibles === 'si' ? ' (datos sensibles: nunca copies datos personales a informes ni logs)' : ''}.`);
   if (f.data.datos_prueba === 'copia-produccion') {
-    L.push(`Las pruebas usan una copia LOCAL de los dumps de produccion: solo en 127.0.0.1, una copia por tarea (${[].concat(f.data.prefijo_contenedores || [])[0] || '<prefijo>'}task-<slug>-<motor>) que se borra al cerrar, credenciales desechables, el .env real anulado con variables exportadas. Los dumps los pone el usuario: nunca conectes a produccion para obtenerlos. En informes, specs y logs solo conteos y agregados, nunca datos personales.`);
+    L.push(`Las pruebas usan una copia LOCAL de los dumps de produccion: solo en 127.0.0.1, el dump se restaura una vez en una plantilla y cada tarea usa una copia clonada de ella (${[].concat(f.data.prefijo_contenedores || [])[0] || '<prefijo>'}task-<slug>), que dura toda la tarea y se borra al cerrarla, credenciales desechables, el .env real anulado con variables exportadas. Los dumps los pone el usuario: nunca conectes a produccion para obtenerlos. En informes, specs y logs solo conteos y agregados, nunca datos personales.`);
   }
   const receta = seccion(f.texto, /^entorno de pruebas/).map((l) => l.trim()).filter((l) => l && !l.startsWith('<') && !l.startsWith('```') && !l.startsWith('|'));
   L.push(receta.length
     ? `Entorno de pruebas (resumen; la receta completa esta en ${fs.existsSync(path.join(root, '.devteam', 'ref', 'entorno-pruebas.md')) ? '.devteam/ref/entorno-pruebas.md' : 'la seccion "Entorno de pruebas" de la ficha'}): ${receta.filter((l) => !/^Receta completa/.test(l)).slice(0, 2).join(' ').slice(0, 300)}`
     : 'Entorno de pruebas: sin receta en la ficha. Antes de probar, recuperala de las tareas recientes (log.md, logs/) y de docker ps -a, y escribela.');
+  L.push('Pruebas: el entorno compartido se reutiliza (si esta sano no se recrea, y al terminar no se baja ni se borran sus volumenes). Mientras iteras, las pruebas de lo tocado; la bateria completa, una vez antes de cerrar; si el cambio toca como se construye o arranca, ademas el arranque como en despliegue (verificacion.arranque).');
   const c = e.cuenta;
   const viejos = e.pendientes.filter((p) => p.revalidar).length;
   L.push(`Tareas: ${c.pendiente} pendientes${viejos ? ` (${viejos} con mas de ${DIAS_CADUCIDAD} dias: revalida su evidencia antes de ejecutarlas)` : ''}, ${c.parcial} parciales, ${c.bloqueada} bloqueadas, ${c.cerrada} cerradas.`);
@@ -1333,7 +1364,7 @@ function parsearArgs(argv) {
 }
 
 const AYUDA = `devteam <subcomando>
-  new <slug> [--titulo T] [--origen O] [--nivel ligero|estandar|completo] [--gravedad G] [--depende a,b] [--pantallas si|no] [--dispositivo si|no]
+  new <slug> [--titulo T] [--origen O] [--nivel ligero|estandar|completo] [--gravedad G] [--depende a,b] [--pantallas si|no] [--dispositivo si|no] [--plataforma si|no]
   set <slug> clave=valor ...      p. ej. estado=cerrada commit=abc1234 verificacion.e2e=ok depende=a,b falta="..."
   index                            regenera tasks/index.md desde las cabeceras
   status [--json]                  pendientes con antiguedad, en curso, parciales, sprints sin terminar

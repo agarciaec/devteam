@@ -115,8 +115,12 @@ al segundo intento la deja `parcial` con el motivo en su `log.md`. No toca las q
 **Ficha en dos niveles** (desde 0.17): `context.md` es el nucleo (objetivo 150 lineas, 25 trampas,
 20 lecciones); las recetas largas viven en `.devteam/ref/` con un resumen y un puntero en la ficha.
 **Datos de prueba**: con dumps del proyecto en la maquina, las pruebas van contra una copia local
-(replica base y copia por tarea, solo `127.0.0.1`, sin datos personales en informes ni logs); los
-dumps los pone el usuario, nunca se obtienen conectando a produccion.
+(plantilla restaurada una vez y una copia clonada por tarea, solo `127.0.0.1`, sin datos personales
+en informes ni logs); los dumps los pone el usuario, nunca se obtienen conectando a produccion.
+**Entorno y pruebas** (desde 0.22): el entorno compartido se reutiliza y nadie lo baja, recrea ni
+borra entre pruebas; las pruebas van por escalones (lo tocado al iterar, la bateria completa una vez
+antes de cerrar) y la prueba de arranque como en despliegue es obligatoria cuando el commit toca
+como se construye o arranca (`verificacion.arranque`).
 
 ## Estructura de `.devteam/`
 

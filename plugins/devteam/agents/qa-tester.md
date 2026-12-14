@@ -43,19 +43,26 @@ hacer. Antes de dar nada por no ejecutable:
    de `package.json`, `webServer` en la configuracion de Playwright, el README y el archivo de ejemplo
    de entorno. Nunca apuntes las pruebas a una base que no sea claramente de pruebas: si sigue sin
    estar claro, dilo en tu informe en lugar de adivinar.
-2. **Comprueba que esta arriba y, si no, levantalo:**
+2. **Comprueba que esta arriba y, si no, levantalo.** Si ya esta arriba y sano, **reutilizalo**: no
+   lo recrees ni lo reinicies "por si acaso". Si no:
    - el servicio de contenedores, si esta instalado y parado (Docker Desktop en Windows y macOS; en
      Linux no uses `sudo`, pasa al punto 3);
    - solo los servicios de la composicion que las pruebas necesitan (base de datos, cola, cache), no
-     toda la pila;
+     toda la pila, con `up -d` (sin `--force-recreate`, y sin `--build` salvo que cambien la imagen o
+     sus dependencias);
    - la aplicacion y su frontend, **en segundo plano**, esperando a que su comprobacion de salud
-     responda con un tiempo maximo de unos dos minutos, no indefinidamente.
+     responda con un tiempo maximo de unos dos minutos, no indefinidamente. Si la imagen lleva el
+     codigo dentro, para iterar ejecuta la aplicacion desde el codigo fuente en vez de reconstruirla.
 3. **Si algo no se puede levantar, busca el sustituto antes de rendirte**: base de datos en memoria o
    SQLite si el proyecto la admite, contenedores efimeros desde las propias pruebas, un doble de
    pruebas para los servicios externos, un servidor temporal. Ejecuta todo lo que si se pueda; lo
    que no, se declara **no ejecutado**, con la causa exacta (el comando y su error) y lo que haria falta.
-4. **Al terminar, baja solo lo que levantaste tu.** No pares lo que ya estaba corriendo ni borres
-   volumenes o datos que no sean de pruebas.
+4. **Al terminar, deja el entorno compartido arriba.** La base de datos, la cache, la cola y sus
+   volumenes son del proyecto y los usa la siguiente prueba o tarea: no los bajes, no los recrees y
+   no borres sus volumenes (`down -v`, `volume rm`, `rm -f`) salvo que esten rotos y no se recuperen
+   reiniciandolos. Baja solo lo que creaste para una prueba concreta (un servidor temporal, la pila
+   de la prueba de arranque). La copia de datos de la tarea se borra al cerrar la tarea, no al
+   acabar cada prueba.
 5. **Limites.** Solo servicios locales o de pruebas: comprueba que la composicion y el archivo de
    entorno no apuntan a bases de datos remotas ni a servicios reales, y si apuntan, usa una
    configuracion de pruebas, nunca la de produccion. No instales software global: si Docker no esta
@@ -66,10 +73,14 @@ cuando hay dumps del proyecto en la maquina). Es lo que da pruebas realistas sin
 Si la receta del proyecto no existe todavia, montala asi y dejala escrita en
 `.devteam/ref/entorno-pruebas.md`:
 
-- **Replica base**: un contenedor `<prefijo>replica-<motor>` con el dump mas reciente restaurado. Es
-  la referencia y no se escribe en ella.
-- **Copia por tarea**: `<prefijo>task-<slug>-<motor>`, restaurada igual, para probar escrituras,
-  migraciones y recorridos sin ensuciar la replica. Se borra al cerrar la tarea.
+- **Plantilla**: el dump mas reciente restaurado **una sola vez** en una base plantilla (o una
+  replica `<prefijo>replica-<motor>`). No se escribe en ella. Se rehace solo cuando el usuario trae
+  un dump nuevo.
+- **Copia por tarea**: `<prefijo>task_<slug>`, **clonada** de la plantilla (en PostgreSQL
+  `createdb -T <plantilla> <copia>`; en otros motores, su clonacion o una instantanea del volumen),
+  nunca restaurando el dump otra vez. Sirve para probar escrituras, migraciones y recorridos sin
+  ensuciar la plantilla. Dura toda la tarea, entre pruebas y sesiones, y se borra al cerrarla; se
+  vuelve a clonar solo si una prueba la dejo inservible.
 - **Aislada**: solo en `127.0.0.1`, en un rango de puertos propio del proyecto; credenciales
   desechables, distintas de las reales; la aplicacion apunta a la copia con variables exportadas que
   anulan el `.env` real (comprueba que el framework no las pisa al cargar el archivo).
@@ -82,12 +93,24 @@ Si la receta del proyecto no existe todavia, montala asi y dejala escrita en
 - **Usuarios de prueba**: si hace falta entrar en la interfaz, crea un usuario local solo en la copia
   de la tarea; nunca modifiques usuarios reales en la replica.
 
-**Pruebas completas, en todas las capas.** Ejecuta la bateria **entera** de cada capa que tenga el
-proyecto, no un subconjunto elegido por ti: el servidor (unitarias e integracion), el cliente
-(unitarias y de componentes) y los de extremo a extremo con la aplicacion arriba. Probar solo el
-servidor deja la interfaz sin verificar. Si la bateria tarda mucho, ejecutala en segundo plano y
-esperala; nunca la sustituyas por un subconjunto sin decirlo. Redirige las salidas a un archivo y trae
-a tu contexto solo el resultado y los errores.
+**Pruebas completas, en todas las capas, una vez sobre el codigo final.** Ejecuta la bateria
+**entera** de cada capa que tenga el proyecto, no un subconjunto elegido por ti: el servidor
+(unitarias e integracion), el cliente (unitarias y de componentes) y los de extremo a extremo con la
+aplicacion arriba. Probar solo el servidor deja la interfaz sin verificar. Si la bateria tarda mucho,
+ejecutala en segundo plano y esperala; nunca la sustituyas por un subconjunto sin decirlo. Mientras
+reproduces o corriges algo, repite solo las pruebas afectadas; la bateria completa se pasa una vez
+sobre el codigo final, y no otra vez si nada cambio despues. Ejecutalas con `devteam run` y trae a tu
+contexto solo el resultado y los errores.
+
+**Prueba de arranque, si el cambio toca como se construye o arranca** (imagenes, composicion,
+dependencias, ajustes, migraciones, scripts de arranque o despliegue, procesos en segundo plano). Las
+pruebas no dicen si la aplicacion arranca como en el despliegue. Construye como en el despliegue y
+arranca la pila completa, con su planificador, trabajadores y tareas programadas, sobre la copia de
+la tarea. Lo que actuaria fuera (correo, colas o APIs externas) va apagado o contra un doble. Comprueba
+que las migraciones aplican, que la salud responde, que una peticion real funciona, y que cada proceso
+sigue vivo pasado un minuto sin errores ni trazas en sus logs. Guardalo con
+`devteam run <slug> arranque -- <comando>`, dilo en tu informe para que se registre
+`verificacion.arranque=ok`, y baja solo esa pila.
 
 ## Prueba funcional sobre la aplicacion en marcha
 
